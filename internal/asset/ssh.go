@@ -47,9 +47,6 @@ func dialAsset(ctx context.Context, a model.Asset) (*ssh.Client, error) {
 	if port > 65535 {
 		return nil, fmt.Errorf("资产端口无效：%d", port)
 	}
-	if normalizeOS(a.OS) == "windows" && port == 3389 {
-		return nil, fmt.Errorf("Windows 远程核查使用 SSH，不能使用 RDP 端口 3389；请在 Windows 上启用 OpenSSH Server，并将 SSH 端口改为 22（或实际 SSH 端口）")
-	}
 	user := strings.TrimSpace(a.Username)
 	if user == "" {
 		return nil, fmt.Errorf("资产未配置登录用户名")
@@ -210,6 +207,9 @@ func sanitizeErrorString(s string) string {
 // TestConnection opens an SSH connection, runs a harmless command and reports
 // the round-trip latency. Credentials are never included in the result.
 func (s *Service) TestConnection(asset model.Asset) (message string, latency time.Duration, err error) {
+	if normalizeOS(asset.OS) == "windows" {
+		return testWindowsPort(asset)
+	}
 	start := time.Now()
 	ctx := context.Background()
 	client, derr := dialAsset(ctx, asset)
@@ -230,4 +230,27 @@ func (s *Service) TestConnection(asset model.Asset) (message string, latency tim
 		port = 22
 	}
 	return fmt.Sprintf("SSH 连接成功（%s:%d）", strings.TrimSpace(asset.Host), port), latency, nil
+}
+
+func testWindowsPort(asset model.Asset) (message string, latency time.Duration, err error) {
+	start := time.Now()
+	host := strings.TrimSpace(asset.Host)
+	if host == "" {
+		return "", 0, fmt.Errorf("资产未配置主机地址")
+	}
+	port := asset.Port
+	if port <= 0 {
+		port = 3389
+	}
+	if port > 65535 {
+		return "", 0, fmt.Errorf("资产端口无效：%d", port)
+	}
+	addr := net.JoinHostPort(host, strconv.Itoa(port))
+	conn, derr := net.DialTimeout("tcp", addr, connectTimeout)
+	latency = time.Since(start)
+	if derr != nil {
+		return "", latency, fmt.Errorf("无法连接 %s：%s", addr, safeErr(derr))
+	}
+	_ = conn.Close()
+	return fmt.Sprintf("Windows RDP 端口连接成功（%s:%d）", host, port), latency, nil
 }

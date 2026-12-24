@@ -335,6 +335,9 @@ func (s *Service) runAssetAssessment(ctx context.Context, asset model.Asset, che
 	if ctx == nil {
 		ctx = context.Background()
 	}
+	if normalizeOS(asset.OS) == "windows" {
+		return nil, fmt.Errorf("Windows 资产使用 RDP 本地采集，请点击“开始核查”下载采集脚本，RDP 登录目标机运行后上传 windows-check-result.json")
+	}
 	specs := resolveChecks(asset.OS, checkIDs)
 	if len(specs) == 0 {
 		return nil, fmt.Errorf("没有匹配的检查项（os=%s）", normalizeOS(asset.OS))

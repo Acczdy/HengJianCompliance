@@ -801,10 +801,26 @@ func TestBuildStandardGraph(t *testing.T) {
 	}
 }
 
-func TestWindowsRDPPortRejected(t *testing.T) {
-	_, err := dialAsset(context.Background(), model.Asset{Host: "127.0.0.1", Port: 3389, OS: "windows", Username: "admin", Password: "secret"})
-	if err == nil || !strings.Contains(err.Error(), "OpenSSH") || !strings.Contains(err.Error(), "3389") {
-		t.Fatalf("windows 3389 dial error = %v", err)
+func TestWindowsTestConnectionTCP(t *testing.T) {
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ln.Close()
+	go func() {
+		for {
+			c, err := ln.Accept()
+			if err != nil {
+				return
+			}
+			_ = c.Close()
+		}
+	}()
+	port := ln.Addr().(*net.TCPAddr).Port
+	svc, _, _ := newTestSvc(t)
+	msg, latency, err := svc.TestConnection(model.Asset{Host: "127.0.0.1", Port: port, OS: "windows"})
+	if err != nil || !strings.Contains(msg, "RDP") || latency < 0 {
+		t.Fatalf("windows connection test failed: msg=%q lat=%v err=%v", msg, latency, err)
 	}
 }
 
@@ -850,5 +866,15 @@ func TestRunWindowsCollector(t *testing.T) {
 	}
 	if partial.Errors != 4 || partial.Status != "done" {
 		t.Fatalf("partial collector run wrong: %+v", partial)
+	}
+}
+
+func TestRunAssetAssessmentWindowsUsesLocalCollector(t *testing.T) {
+	svc, st, _ := newTestSvc(t)
+	p := mustSaveProject(t, st, &model.Project{ID: "proj-win-run", Name: "Windows"})
+	a := mustSaveAsset(t, st, &model.Asset{ID: "asset-win-run", ProjectID: p.ID, Name: "win-01", Host: "192.168.10.5", Port: 3389, OS: "windows", Enabled: true})
+	_, err := svc.RunAssetAssessment(context.Background(), *a, nil, nil, "manual")
+	if err == nil || !strings.Contains(err.Error(), "本地采集") {
+		t.Fatalf("windows ssh assessment should be rejected in favor of local collector: %v", err)
 	}
 }

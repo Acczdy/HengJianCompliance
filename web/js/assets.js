@@ -216,6 +216,10 @@
     return !!(a && (a.running || a.assessment_status === '测评中'));
   }
 
+  function isWindowsAsset(a) {
+    return String((a && a.os) || '').toLowerCase() === 'windows';
+  }
+
   function isProjectBusy(pid) {
     if (!pid) return false;
     return S.items.some(a => (a.project_id || '') === pid && isAssetRunning(a));
@@ -239,6 +243,17 @@
     if (typeof App.startChatAssessment !== 'function') { toast('对话测评入口不可用', 'error'); return; }
     const valid = (ids || []).map(id => S.items.find(x => x.id === id)).filter(a => a && (a.project_id || '') === projectId);
     if (!valid.length) { toast('请选择属于当前项目的资产', 'info'); return; }
+    if (valid.some(isWindowsAsset)) {
+      if (valid.length === 1 && isWindowsAsset(valid[0])) {
+        openWindowsCollectorModal(valid[0], async () => {
+          try { await loadAssets(true); } catch (e) { toast(e.message || String(e), 'error'); }
+          App.refreshStatus();
+        });
+      } else {
+        toast('Windows 资产请逐台点击行内“开始核查”完成本地采集；批量核查仅支持 Linux 资产', 'info', 5500);
+      }
+      return;
+    }
     const projectName = projectNameOf(valid[0]) || (S.projects.find(p => p.id === projectId) || {}).name || '';
     const single = valid.length === 1;
     const title = single
@@ -370,11 +385,10 @@
         <td>${countsHtml}</td>
         <td>
           <div class="table-actions asset-actions">
-            <button class="btn btn-primary btn-sm" data-act="assess" ${rowBusy ? 'disabled' : ''} title="${running ? '该资产核查进行中' : (rowBusy ? '核查正在进行中' : '在 AI 助手中发起远程只读核查')}">${running ? '<span class="spinner"></span>核查中' : '开始核查'}</button>
+            <button class="btn btn-primary btn-sm" data-act="assess" ${rowBusy ? 'disabled' : ''} title="${running ? '该资产核查进行中' : (rowBusy ? '核查正在进行中' : (isWindowsAsset(a) ? 'Windows 资产：通过 RDP 登录目标机运行只读采集脚本并导入结果' : '在 AI 助手中发起远程只读核查'))}">${running ? '<span class="spinner"></span>核查中' : '开始核查'}</button>
             <button class="btn btn-ghost btn-sm" data-act="view">查看</button>
             <button class="btn btn-ghost btn-sm" data-act="edit">编辑</button>
-            ${String(a.os || '').toLowerCase() === 'windows' ? '<button class="btn btn-ghost btn-sm" data-act="collect" title="通过本地只读采集脚本导入结果（适合仅开放 RDP 的 Windows 资产）">本地采集</button>' : ''}
-            <button class="btn btn-ghost btn-sm" data-act="test" title="仅测试 SSH 连通性，不执行核查">连通性测试</button>
+            <button class="btn btn-ghost btn-sm" data-act="test" title="测试资产端口连通性，不执行核查">连通性测试</button>
             <button class="btn btn-ghost btn-sm danger-text" data-act="del" data-perm="assets">删除</button>
           </div>
         </td>
@@ -457,16 +471,18 @@
       const pid = asset.project_id || currentProjectId();
       if (!pid) { toast('该资产未关联测评项目，无法发起测评', 'error'); return; }
       if (isAssetRunning(asset) || isProjectBusy(pid)) { toast('测评任务正在进行，请稍候', 'info'); return; }
+      if (isWindowsAsset(asset)) {
+        openWindowsCollectorModal(asset, async () => {
+          try { await loadAssets(true); } catch (e) { toast(e.message || String(e), 'error'); }
+          App.refreshStatus();
+        });
+        return;
+      }
       launchChatAssess([asset.id], pid);
     } else if (act === 'view') {
       openAssetView(asset);
     } else if (act === 'edit') {
       openAssetModal(asset);
-    } else if (act === 'collect') {
-      openWindowsCollectorModal(asset, async () => {
-        try { await loadAssets(true); } catch (e) { toast(e.message || String(e), 'error'); }
-        App.refreshStatus();
-      });
     } else if (act === 'test') {
       testConnection(asset.id, btn, null);
     } else if (act === 'del') {
@@ -534,7 +550,7 @@
             </div>
           </div>
           <div class="field full">
-            <div class="hint" style="line-height:1.8">列：资产名称、主机地址、SSH端口、操作系统、资产类型、运行环境、负责人、所属部门、重要级别、标签、登录用户名、认证方式、密码、私钥、私钥口令、启用、描述。操作系统支持 linux/windows；认证方式支持 password/key 或 密码/私钥。</div>
+            <div class="hint" style="line-height:1.8">列：资产名称、主机地址、端口、操作系统、资产类型、运行环境、负责人、所属部门、重要级别、标签、登录用户名、认证方式、密码、私钥、私钥口令、启用、描述。操作系统支持 linux/windows；认证方式支持 password/key 或 密码/私钥。</div>
           </div>
         </div>
         <div id="imp-result" style="margin-top:10px"></div>`,
@@ -619,8 +635,8 @@
         <div class="field"><label>所属项目 <span class="req">*</span></label><select id="am-project"><option value="">请选择项目…</option>${projectOptions}</select></div>
         <div class="field"><label>资产名称 <span class="req">*</span></label><input id="am-name" type="text" value="${esc(a.name || '')}" placeholder="例如：核心业务服务器-01" /></div>
         <div class="field"><label>主机地址 / IP <span class="req">*</span></label><input id="am-host" type="text" value="${esc(a.host || '')}" placeholder="例如：192.168.1.10 或 host.example.com" /></div>
-        <div class="field"><label>SSH 端口（OpenSSH）</label><input id="am-port" type="number" min="1" max="65535" value="${Number(a.port) || 22}" style="max-width:140px" /><div class="hint" id="am-port-hint">Windows 需启用 OpenSSH Server，默认 22；不是 RDP 3389</div></div>
         <div class="field"><label>操作系统</label><select id="am-os">${optionsHtml(OS_MAP, a.os || 'linux')}</select></div>
+        <div class="field"><label>端口</label><input id="am-port" type="number" min="1" max="65535" value="${Number(a.port) || (String(a.os || '').toLowerCase() === 'windows' ? 3389 : 22)}" style="max-width:140px" /><div class="hint">Linux 默认 22；Windows 默认 3389（RDP）</div></div>
         <div class="field"><label>资产类型</label><select id="am-type">${optionsHtml(TYPE_MAP, a.asset_type || 'server')}</select></div>
         <div class="field"><label>运行环境</label><select id="am-env">${optionsHtml(ENV_MAP, a.environment || 'production')}</select></div>
         <div class="field"><label>重要级别</label><select id="am-criticality">${optionsHtml(CRIT_MAP, a.criticality || 'medium')}</select></div>
@@ -656,17 +672,13 @@
       onMount(root) {
         const portInput = $('#am-port', root);
         const osSel = $('#am-os', root);
-        const portHint = $('#am-port-hint', root);
-        const syncPortHint = () => {
-          const bad = !!osSel && osSel.value === 'windows' && Number(portInput && portInput.value) === 3389;
-          if (portHint) {
-            portHint.textContent = bad ? '3389 是 RDP 端口，不能用于 Windows 核查；请填写 OpenSSH SSH 端口（默认 22）' : 'Windows 需启用 OpenSSH Server，默认 22；不是 RDP 3389';
-            portHint.classList.toggle('asset-error', bad);
-          }
+        const syncPortForOS = () => {
+          if (!osSel || !portInput) return;
+          const cur = Number(portInput.value || 0);
+          if (osSel.value === 'windows' && (!cur || cur === 22)) portInput.value = 3389;
+          else if (osSel.value === 'linux' && (!cur || cur === 3389)) portInput.value = 22;
         };
-        if (portInput) portInput.oninput = syncPortHint;
-        if (osSel) osSel.onchange = syncPortHint;
-        syncPortHint();
+        if (osSel) osSel.onchange = syncPortForOS;
         const authSel = $('#am-auth', root);
         const toggleAuth = () => {
           const isPwd = authSel.value !== 'key';
@@ -692,7 +704,6 @@
             if (!body.name) { toast('请填写资产名称', 'error'); return; }
             if (!body.host) { toast('请填写主机地址 / IP', 'error'); return; }
             if (!Number.isInteger(body.port) || body.port < 1 || body.port > 65535) { toast('端口需为 1-65535 的整数', 'error'); return; }
-            if (body.os === 'windows' && body.port === 3389) { toast('Windows 远程核查使用 SSH，请启用 OpenSSH Server 并填写 SSH 端口（默认 22），不能使用 RDP 端口 3389', 'error', 6500); return; }
             const oldHtml = saveBtn.innerHTML;
             saveBtn.disabled = true;
             saveBtn.innerHTML = '<span class="spinner"></span>保存中…';
@@ -762,10 +773,10 @@
   function openWindowsCollectorModal(asset, onDone) {
     if (!asset) return;
     openModal({
-      title: 'Windows 本地采集 · ' + (asset.name || asset.host || ''),
+      title: 'Windows 资产核查 · ' + (asset.name || asset.host || ''),
       wide: true,
       html: `
-        <div class="notice" style="margin-bottom:12px">适用于仅开放 RDP 的 Windows 资产：通过 RDP 登录目标服务器运行只读采集脚本，再上传生成的 <span class="code-inline">windows-check-result.json</span>，系统会生成核查记录并作为证据入库。</div>
+        <div class="notice" style="margin-bottom:12px">Windows 资产通过 RDP（默认 3389）登录目标服务器完成只读采集：下载脚本，在目标机以管理员 PowerShell 运行，再上传生成的 <span class="code-inline">windows-check-result.json</span>，系统会生成核查记录并作为证据入库。</div>
         <div class="ws-flow-guide" style="margin-bottom:12px">
           <span><b>1</b> 下载脚本</span><i>→</i><span><b>2</b> 管理员 PowerShell 运行</span><i>→</i><span><b>3</b> 上传结果文件</span>
         </div>

@@ -17,7 +17,7 @@ import (
 )
 
 var importAssetHeaders = []string{
-	"资产名称", "主机地址", "SSH端口", "操作系统", "资产类型", "运行环境",
+	"资产名称", "主机地址", "端口", "操作系统", "资产类型", "运行环境",
 	"负责人", "所属部门", "重要级别", "标签", "登录用户名", "认证方式",
 	"密码", "私钥", "私钥口令", "启用", "描述",
 }
@@ -227,11 +227,11 @@ func (s *Server) handleImportAssets(w http.ResponseWriter, r *http.Request) {
 			errs = append(errs, rowError{Row: ri + 1, Error: "资产名称和主机地址不能为空"})
 			continue
 		}
-		port := 22
+		port := 0
 		if pv := cell("port"); pv != "" {
 			n, perr := strconv.Atoi(pv)
 			if perr != nil || n < 1 || n > 65535 {
-				errs = append(errs, rowError{Row: ri + 1, Error: "SSH端口无效"})
+				errs = append(errs, rowError{Row: ri + 1, Error: "端口无效"})
 				continue
 			}
 			port = n
@@ -241,9 +241,12 @@ func (s *Server) handleImportAssets(w http.ResponseWriter, r *http.Request) {
 			errs = append(errs, rowError{Row: ri + 1, Error: "操作系统仅支持 linux 或 windows"})
 			continue
 		}
-		if msg := validateAssetSSHPort(osName, port); msg != "" {
-			errs = append(errs, rowError{Row: ri + 1, Error: msg})
-			continue
+		if port == 0 {
+			if osName == "windows" {
+				port = 3389
+			} else {
+				port = 22
+			}
 		}
 		authTypeRaw := cell("auth_type")
 		authType := ""

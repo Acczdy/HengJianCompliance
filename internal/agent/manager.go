@@ -320,7 +320,7 @@ func (m *Manager) buildSystemPrompt(meta *model.SessionMeta) string {
 					names = append(names, label+"）")
 				}
 				b.WriteString("  - 资产清单：" + strings.Join(names, "、") + "\n")
-				b.WriteString("  - 可使用 list_assets 查看资产清单与上次失败原因、get_asset_check_catalog 查看只读检查项、run_asset_assessment 对指定资产执行远程只读核查、list_asset_runs/get_asset_run 查看历史结果。凭据仅在服务端资产核查中配置，严禁在对话中向用户索要密码、私钥或口令。Windows 资产须启用 OpenSSH Server，使用 SSH 端口（默认 22，不是 RDP 3389）。\n")
+				b.WriteString("  - 可使用 list_assets 查看资产清单与上次失败原因、get_asset_check_catalog 查看只读检查项、run_asset_assessment 对指定资产执行远程只读核查、list_asset_runs/get_asset_run 查看历史结果。凭据仅在服务端资产核查中配置，严禁在对话中向用户索要密码、私钥或口令。Linux 资产通过 SSH 核查；Windows 资产默认端口 3389（RDP），通过本地采集脚本核查。\n")
 			}
 		}
 	}

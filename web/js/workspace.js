@@ -1,5 +1,9 @@
 /* Project workspace: scenario-guided workflow for assessment projects */
 (function () {
+  function isWindowsAsset(a) {
+    return String((a && a.os) || '').toLowerCase() === 'windows';
+  }
+
   const WS = {
     projectId: '',
     project: null,
@@ -232,7 +236,6 @@
         <td><div class="table-actions">
           <button class="btn btn-primary btn-sm" type="button" data-ws-asset="assess" data-id="${esc(a.id)}" ${running ? 'disabled' : ''}>${running ? '<span class="spinner"></span>核查中' : '开始核查'}</button>
           <button class="btn btn-ghost btn-sm" type="button" data-ws-asset="test" data-id="${esc(a.id)}" data-perm="assets">连通性测试</button>
-          ${String(a.os || '').toLowerCase() === 'windows' ? `<button class="btn btn-ghost btn-sm" type="button" data-ws-asset="collect" data-id="${esc(a.id)}" data-perm="assets">本地采集</button>` : ''}
           <button class="btn btn-ghost btn-sm" type="button" data-ws-asset="edit" data-id="${esc(a.id)}" data-perm="assets">编辑</button>
         </div></td>
       </tr>`;
@@ -264,7 +267,7 @@
         </div>
       </div>
       <div class="table-wrap ws-asset-table-wrap"><table class="ws-asset-table">
-        <thead><tr><th style="width:32px"></th><th>资产</th><th>连接信息</th><th>核查状态</th><th style="width:280px">操作</th></tr></thead>
+        <thead><tr><th style="width:32px"></th><th>资产</th><th>连接信息</th><th>核查状态</th><th style="width:230px">操作</th></tr></thead>
         <tbody>${rows}</tbody>
       </table></div>` : `<div class="ws-empty">
         <strong>还没有服务器资产</strong>
@@ -580,7 +583,6 @@
         if (btn.dataset.wsAsset === 'test') testAssetConnection(id, btn);
         else if (btn.dataset.wsAsset === 'assess') startAssetAssessment([id]);
         else if (btn.dataset.wsAsset === 'edit' && typeof App.openAssetEditor === 'function') App.openAssetEditor(asset, () => loadWorkspace(false));
-        else if (btn.dataset.wsAsset === 'collect' && typeof App.openWindowsCollectorModal === 'function') App.openWindowsCollectorModal(asset, () => loadWorkspace(false));
       };
     });
 
@@ -652,7 +654,7 @@
           </div>
           <div class="field full"><div class="flex gap-8 wrap" style="align-items:center">
             <a class="btn btn-sm" href="/api/assets/import-template" download="asset-import-template.csv">下载 CSV 模板</a>
-            <span class="hint">必需列：资产名称、主机地址；其余列可按模板补充 SSH 端口、操作系统、登录凭据等。</span>
+            <span class="hint">必需列：资产名称、主机地址；其余列可按模板补充端口、操作系统、登录凭据等。</span>
           </div></div>
         </div>
         <div id="ws-imp-result" style="margin-top:10px"></div>`,
@@ -709,8 +711,8 @@
         <div class="form-grid">
           <div class="field"><label>资产名称 <span class="req">*</span></label><input id="ws-a-name" type="text" placeholder="例如：核心业务服务器-01" /></div>
           <div class="field"><label>主机地址 / IP <span class="req">*</span></label><input id="ws-a-host" type="text" placeholder="例如：192.168.1.10" /></div>
-          <div class="field"><label>SSH 端口（OpenSSH）</label><input id="ws-a-port" type="number" min="1" max="65535" value="22" /><div class="hint" id="ws-a-port-hint">Windows 需启用 OpenSSH Server，默认 22；不是 RDP 3389</div></div>
           <div class="field"><label>操作系统</label><select id="ws-a-os"><option value="linux">Linux</option><option value="windows">Windows</option></select></div>
+          <div class="field"><label>端口</label><input id="ws-a-port" type="number" min="1" max="65535" value="22" /><div class="hint">Linux 默认 22；Windows 默认 3389（RDP）</div></div>
           <div class="field"><label>登录用户名</label><input id="ws-a-user" type="text" placeholder="例如：root / auditor" /></div>
           <div class="field"><label>认证方式</label><select id="ws-a-auth"><option value="password">密码认证</option><option value="key">私钥认证</option></select></div>
           <div class="field full" id="ws-a-pwd-wrap"><label>登录密码</label><input id="ws-a-pwd" type="password" autocomplete="new-password" placeholder="用于远程只读核查" /></div>
@@ -722,17 +724,13 @@
       onMount(root) {
         const portInput = $('#ws-a-port', root);
         const osSel = $('#ws-a-os', root);
-        const portHint = $('#ws-a-port-hint', root);
-        const syncPortHint = () => {
-          const bad = !!osSel && osSel.value === 'windows' && Number(portInput && portInput.value) === 3389;
-          if (portHint) {
-            portHint.textContent = bad ? '3389 是 RDP 端口，不能用于 Windows 核查；请填写 OpenSSH SSH 端口（默认 22）' : 'Windows 需启用 OpenSSH Server，默认 22；不是 RDP 3389';
-            portHint.classList.toggle('asset-error', bad);
-          }
+        const syncPortForOS = () => {
+          if (!osSel || !portInput) return;
+          const cur = Number(portInput.value || 0);
+          if (osSel.value === 'windows' && (!cur || cur === 22)) portInput.value = 3389;
+          else if (osSel.value === 'linux' && (!cur || cur === 3389)) portInput.value = 22;
         };
-        if (portInput) portInput.oninput = syncPortHint;
-        if (osSel) osSel.onchange = syncPortHint;
-        syncPortHint();
+        if (osSel) osSel.onchange = syncPortForOS;
         const authSel = $('#ws-a-auth', root);
         const toggleAuth = () => {
           const isPwd = authSel.value !== 'key';
@@ -747,7 +745,7 @@
             project_id: WS.projectId,
             name: $('#ws-a-name', root).value.trim(),
             host: $('#ws-a-host', root).value.trim(),
-            port: Number($('#ws-a-port', root).value || 22),
+            port: Number($('#ws-a-port', root).value || ($('#ws-a-os', root).value === 'windows' ? 3389 : 22)),
             os: $('#ws-a-os', root).value,
             username: $('#ws-a-user', root).value.trim(),
             auth_type: authSel.value,
@@ -758,7 +756,6 @@
           if (authSel.value === 'key' && $('#ws-a-pass', root).value) body.passphrase = $('#ws-a-pass', root).value;
           if (!body.name) { toast('请填写资产名称', 'error'); return; }
           if (!body.host) { toast('请填写主机地址 / IP', 'error'); return; }
-          if (body.os === 'windows' && body.port === 3389) { toast('Windows 远程核查使用 SSH，请启用 OpenSSH Server 并填写 SSH 端口（默认 22），不能使用 RDP 端口 3389', 'error', 6500); return; }
           const btn = $('#ws-a-save', root);
           btn.disabled = true; btn.innerHTML = '<span class="spinner"></span>保存中…';
           try {
@@ -797,6 +794,14 @@
   async function startAssetAssessment(ids) {
     const chosen = (ids || []).map(id => WS.assets.find(a => a.id === id)).filter(Boolean);
     if (!chosen.length) { toast('请先选择要核查的资产', 'info'); return; }
+    if (chosen.some(isWindowsAsset)) {
+      if (chosen.length === 1 && isWindowsAsset(chosen[0]) && typeof App.openWindowsCollectorModal === 'function') {
+        App.openWindowsCollectorModal(chosen[0], () => loadWorkspace(false));
+      } else {
+        toast('Windows 资产请逐台点击行内“开始核查”完成本地采集；批量核查仅支持 Linux 资产', 'info', 5500);
+      }
+      return;
+    }
     if (!App.hasPerm('chat')) { toast('当前账号无 AI 对话权限，无法发起远程核查', 'error'); return; }
     if (typeof App.startChatAssessment !== 'function') { toast('AI 助手入口不可用', 'error'); return; }
     const single = chosen.length === 1;

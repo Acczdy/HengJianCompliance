@@ -44,13 +44,6 @@ func normalizeAssetAuthType(v string) (string, bool) {
 	}
 }
 
-func validateAssetSSHPort(osName string, port int) string {
-	if osName == "windows" && port == 3389 {
-		return "Windows 远程核查使用 SSH，请启用 OpenSSH Server 并填写 SSH 端口（默认 22），不能使用 RDP 端口 3389"
-	}
-	return ""
-}
-
 func cleanTags(tags []string) []string {
 	out := make([]string, 0, len(tags))
 	seen := map[string]bool{}
@@ -197,10 +190,6 @@ func (s *Server) handleCreateAsset(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "操作系统仅支持 linux 或 windows")
 		return
 	}
-	if msg := validateAssetSSHPort(osName, port); msg != "" {
-		writeError(w, http.StatusBadRequest, msg)
-		return
-	}
 	authType, ok := normalizeAssetAuthType(in.AuthType)
 	if !ok {
 		writeError(w, http.StatusBadRequest, "认证方式仅支持 password 或 key")
@@ -338,10 +327,6 @@ func (s *Server) handleUpdateAsset(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		a.OS = osName
-	}
-	if msg := validateAssetSSHPort(a.OS, a.Port); msg != "" {
-		writeError(w, http.StatusBadRequest, msg)
-		return
 	}
 	if in.AssetType != nil {
 		a.AssetType = strings.TrimSpace(*in.AssetType)
