@@ -225,11 +225,11 @@
     if (assets.length === 1) {
       const a = assets[0];
       const name = a.name || a.host || a.id;
-      return `请对资产「${name}」（asset_id=${a.id}）执行远程只读核查：调用 run_asset_assessment（asset_id=${a.id}）完成逐项检查，并汇总测评结论、风险项与整改建议。`;
+      return `请对资产「${name}」（asset_id=${a.id}）执行远程只读核查：必须实际调用 run_asset_assessment（asset_id=${a.id}）完成逐项检查，不要仅查询历史记录；完成后汇总测评结论、风险项与整改建议。`;
     }
     const list = assets.map(a => `- ${a.name || a.host || a.id}（asset_id=${a.id}）`).join('\n');
     const idList = assets.map(a => a.id).join(', ');
-    return `请对以下 ${assets.length} 台资产逐一执行远程只读核查（asset_ids: ${idList}）：\n${list}\n请调用 run_asset_assessment 对每台资产分别发起测评，全部完成后统一汇总测评结论、风险项与整改建议。`;
+    return `请对以下 ${assets.length} 台资产逐一执行远程只读核查（asset_ids: ${idList}）：\n${list}\n必须实际调用 run_asset_assessment 对每台资产分别发起核查，不要仅查询历史记录；全部完成后统一汇总测评结论、风险项与整改建议。`;
   }
 
   async function launchChatAssess(ids, pid) {

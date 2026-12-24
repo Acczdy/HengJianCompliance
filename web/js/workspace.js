@@ -801,8 +801,8 @@
     const a = chosen[0];
     const title = single ? `资产核查 · ${a.name || a.host || a.id}` : `批量资产核查 · ${(WS.project && WS.project.name) || ''}（${chosen.length} 台）`;
     const prompt = single
-      ? `请对资产「${a.name || a.host || a.id}」（asset_id=${a.id}）执行远程只读核查：调用 run_asset_assessment（asset_id=${a.id}）完成逐项检查，并汇总测评结论、风险项与整改建议。`
-      : `请对以下 ${chosen.length} 台资产逐一执行远程只读核查（asset_ids: ${chosen.map(x => x.id).join(', ')}）：\n${chosen.map(x => `- ${x.name || x.host || x.id}（asset_id=${x.id}）`).join('\n')}\n请调用 run_asset_assessment 对每台资产分别发起核查，全部完成后统一汇总测评结论、风险项与整改建议。`;
+      ? `请对资产「${a.name || a.host || a.id}」（asset_id=${a.id}）执行远程只读核查：必须实际调用 run_asset_assessment（asset_id=${a.id}）完成逐项检查，不要仅查询历史记录；完成后汇总测评结论、风险项与整改建议。`
+      : `请对以下 ${chosen.length} 台资产逐一执行远程只读核查（asset_ids: ${chosen.map(x => x.id).join(', ')}）：\n${chosen.map(x => `- ${x.name || x.host || x.id}（asset_id=${x.id}）`).join('\n')}\n必须实际调用 run_asset_assessment 对每台资产分别发起核查，不要仅查询历史记录；全部完成后统一汇总测评结论、风险项与整改建议。`;
     try {
       toast('正在打开 AI 助手发起远程只读核查，完成后返回项目工作台继续生成记录。', 'info', 5000);
       await App.startChatAssessment({ projectId: WS.projectId, assetIds: chosen.map(x => x.id), title, prompt });
