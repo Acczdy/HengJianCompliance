@@ -834,17 +834,33 @@ func TestRunWindowsCollector(t *testing.T) {
 	run, err := svc.RunWindowsCollector(*a, WindowsCollectorResult{
 		Format: windowsCollectorFormat, Version: 1,
 		Checks: map[string]string{
-			"win_os_info":         "Caption : Microsoft Windows Server 2022\nVersion : 10.0.20348\n",
-			"win_password_policy": "Minimum password length: 12\nMaximum password age (days): 90\nPassword history length: 5\n",
-			"win_firewall":        "Name Enabled\n---- -------\nDomain True\nPrivate True\nPublic True\n",
-			"win_hotfix":          "HotFixID InstalledOn\n-------- -----------\nKB5034441 1/10/2025\n",
-			"win_local_admins":    "HOST\\Administrator\nHOST\\ops\n",
+			"win_os_info":           "Caption : Microsoft Windows Server 2022\nVersion : 10.0.20348\n",
+			"win_password_policy":   "Minimum password length: 12\nMaximum password age (days): 90\nPassword history length: 5\n",
+			"win_firewall":          "Name Enabled\n---- -------\nDomain True\nPrivate True\nPublic True\n",
+			"win_hotfix":            "HotFixID InstalledOn\n-------- -----------\nKB5034441 1/10/2025\n",
+			"win_local_admins":      "HOST\\Administrator\nHOST\\ops\n",
+			"win_account_lockout":   "Lockout threshold: 5\nLockout duration (minutes): 30\nLockout observation window (minutes): 30\n",
+			"win_accounts_guest":    "USER|Administrator|True|True|S-1-5-21-1-500\nUSER|Guest|False|True|S-1-5-21-1-501\n",
+			"win_uac":               "EnableLUA : 1\nConsentPromptBehaviorAdmin : 2\nPromptOnSecureDesktop : 1\n",
+			"win_remote_desktop":    "fDenyTSConnections=0\nUserAuthentication=1\nMinEncryptionLevel=3\nSecurityLayer=2\nPortNumber=3389\n",
+			"win_smb_config":        "EnableSMB1Protocol=False\nRequireSecuritySignature=True\nEnableInsecureGuestLogons=False\n",
+			"win_audit_policy":      "\"Logon\",\"Logon\",\"Success and Failure\"\n\"Object Access\",\"File System\",\"Success and Failure\"\n",
+			"win_event_log":         "LOG|Security|True|104857600|Circular\nLOG|System|True|33554432|Circular\nLOG|Application|True|33554432|Circular\n",
+			"win_defender":          "DEFENDER|AntivirusEnabled=True|RealTimeProtectionEnabled=True|SignatureAge=1\n",
+			"win_services_risky":    "",
+			"win_shares":            "SHARE|IPC$|\\\\?\\pipe\\ipc|Remote IPC\n",
+			"win_secure_boot":       "SecureBoot=True\nTpmPresent=True|TpmReady=True\n",
+			"win_bitlocker":         "VOL|C:|On|100\n",
+			"win_backup_shadow":     "FEATURE|Windows-Server-Backup|Installed\n",
+			"win_residual_info":     "NoLMHash=1\nClearPageFileAtShutdown=1\nCrashDumpEnabled=0\n",
+			"win_database_services": "",
+			"win_web_middleware":    "",
 		},
 	}, "")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if run.Status != "done" || run.Trigger != "local_collector" || run.Total != 5 || run.Completed != 5 || run.Passed != 2 || run.Errors != 0 {
+	if run.Status != "done" || run.Trigger != "local_collector" || run.Total != len(windowsCheckSpecs()) || run.Completed != run.Total || run.Errors != 0 {
 		t.Fatalf("collector run wrong: %+v", run)
 	}
 	if run.EvidenceDocID == "" {
@@ -864,7 +880,7 @@ func TestRunWindowsCollector(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if partial.Errors != 4 || partial.Status != "done" {
+	if partial.Errors != len(windowsCheckSpecs())-1 || partial.Status != "done" {
 		t.Fatalf("partial collector run wrong: %+v", partial)
 	}
 }

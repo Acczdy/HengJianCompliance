@@ -1,9 +1,11 @@
 package asset
 
 import (
+	"encoding/base64"
 	"fmt"
 	"strings"
 	"time"
+	"unicode/utf16"
 
 	"data-security-assessor/internal/model"
 	"data-security-assessor/internal/sensitive"
@@ -60,17 +62,17 @@ func (s *Service) RunWindowsCollector(asset model.Asset, payload WindowsCollecto
 	}
 	now := time.Now()
 	run := &model.AssetCheckRun{
-		AssetID:    asset.ID,
-		AssetName:  asset.Name,
-		AssetHost:  asset.Host,
-		ProjectID:  asset.ProjectID,
-		Status:     "done",
-		Trigger:    trigger,
-		Sanitized:  mask,
-		Total:      len(specs),
-		Results:    []model.AssetCheckResult{},
-		StartedAt:  now,
-		UpdatedAt:  now,
+		AssetID:   asset.ID,
+		AssetName: asset.Name,
+		AssetHost: asset.Host,
+		ProjectID: asset.ProjectID,
+		Status:    "done",
+		Trigger:   trigger,
+		Sanitized: mask,
+		Total:     len(specs),
+		Results:   []model.AssetCheckResult{},
+		StartedAt: now,
+		UpdatedAt: now,
 	}
 	if asset.ProjectID != "" {
 		if p, err := s.store.GetProject(asset.ProjectID); err == nil {
@@ -89,7 +91,7 @@ func (s *Service) RunWindowsCollector(asset model.Asset, payload WindowsCollecto
 			Output:       output,
 		}
 		switch {
-		case !ok || output == "":
+		case !ok:
 			res.Status = "error"
 			res.Summary = "采集结果缺少该检查项"
 			res.Output = ""
@@ -139,37 +141,13 @@ func (s *Service) RunWindowsCollector(asset model.Asset, payload WindowsCollecto
 // WindowsCollectorScript returns the read-only PowerShell collector that can be
 // run locally on a Windows server (e.g. over RDP) to produce a result JSON.
 func WindowsCollectorScript() string {
-	return windowsCollectorScript
-}
-
-const windowsCollectorScript = `$ErrorActionPreference = 'Continue'
-$checks = [ordered]@{}
-try {
-  $checks['win_os_info'] = (Get-CimInstance Win32_OperatingSystem | Select-Object Caption,Version,BuildNumber | Format-List | Out-String -Width 4096)
-} catch {
-  $checks['win_os_info'] = 'ERROR: ' + $_.Exception.Message
-}
-try {
-  $checks['win_password_policy'] = ((net accounts 2>&1) | Out-String -Width 4096)
-} catch {
-  $checks['win_password_policy'] = 'ERROR: ' + $_.Exception.Message
-}
-try {
-  $checks['win_firewall'] = (Get-NetFirewallProfile | Select-Object Name,Enabled | Format-Table -AutoSize | Out-String -Width 4096)
-} catch {
-  $checks['win_firewall'] = 'ERROR: ' + $_.Exception.Message
-}
-try {
-  $checks['win_hotfix'] = (Get-HotFix | Sort-Object InstalledOn -Descending | Select-Object -First 5 -Property HotFixID,InstalledOn | Format-Table -AutoSize | Out-String -Width 4096)
-} catch {
-  $checks['win_hotfix'] = 'ERROR: ' + $_.Exception.Message
-}
-try {
-  $checks['win_local_admins'] = (Get-LocalGroupMember -SID 'S-1-5-32-544' -ErrorAction Stop | Select-Object -ExpandProperty Name | Out-String -Width 4096)
-} catch {
-  $checks['win_local_admins'] = 'ERROR: ' + $_.Exception.Message
-}
-$result = [ordered]@{
+	var b strings.Builder
+	b.WriteString("$ErrorActionPreference = 'Continue'\n$checks = [ordered]@{}\n")
+	for _, spec := range windowsCheckSpecs() {
+		script := decodeWinPS(spec.command)
+		fmt.Fprintf(&b, "try {\n  $checks['%s'] = (& {\n$ErrorActionPreference = 'SilentlyContinue'\n%s\n  } | Out-String -Width 4096)\n} catch {\n  $checks['%s'] = 'ERROR: ' + $_.Exception.Message\n}\n", spec.def.ID, script, spec.def.ID)
+	}
+	b.WriteString(`$result = [ordered]@{
   format        = 'hengjian-windows-collector'
   version       = 1
   collected_at  = (Get-Date).ToString('o')
@@ -182,4 +160,22 @@ if ([string]::IsNullOrWhiteSpace($dir) -or -not (Test-Path $dir)) { $dir = (Get-
 $out = Join-Path $dir 'windows-check-result.json'
 [System.IO.File]::WriteAllText($out, $json, (New-Object System.Text.UTF8Encoding($false)))
 Write-Host ('Saved: ' + $out)
-`
+`)
+	return b.String()
+}
+
+func decodeWinPS(command string) string {
+	const prefix = "powershell -NoProfile -NonInteractive -EncodedCommand "
+	if !strings.HasPrefix(command, prefix) {
+		return command
+	}
+	raw, err := base64.StdEncoding.DecodeString(strings.TrimPrefix(command, prefix))
+	if err != nil || len(raw) < 2 || len(raw)%2 != 0 {
+		return ""
+	}
+	u := make([]uint16, len(raw)/2)
+	for i := range u {
+		u[i] = uint16(raw[i*2]) | uint16(raw[i*2+1])<<8
+	}
+	return string(utf16.Decode(u))
+}

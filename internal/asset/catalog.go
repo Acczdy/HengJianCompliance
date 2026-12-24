@@ -78,7 +78,7 @@ func resolveChecks(os string, ids []string) []checkSpec {
 	return out
 }
 
-func linuxCheckSpecs() []checkSpec {
+func linuxBaseCheckSpecs() []checkSpec {
 	return []checkSpec{
 		{
 			def: model.CheckDefinition{
@@ -203,6 +203,14 @@ func linuxCheckSpecs() []checkSpec {
 	}
 }
 
+func linuxCheckSpecs() []checkSpec {
+	return append(linuxBaseCheckSpecs(), linuxExtraCheckSpecs()...)
+}
+
+func windowsCheckSpecs() []checkSpec {
+	return append(windowsBaseCheckSpecs(), windowsExtraCheckSpecs()...)
+}
+
 func winPS(script string) string {
 	encoded := utf16.Encode([]rune(script))
 	raw := make([]byte, len(encoded)*2)
@@ -213,7 +221,7 @@ func winPS(script string) string {
 	return "powershell -NoProfile -NonInteractive -EncodedCommand " + base64.StdEncoding.EncodeToString(raw)
 }
 
-func windowsCheckSpecs() []checkSpec {
+func windowsBaseCheckSpecs() []checkSpec {
 	return []checkSpec{
 		{
 			def: model.CheckDefinition{

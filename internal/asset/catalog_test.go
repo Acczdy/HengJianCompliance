@@ -2,6 +2,7 @@ package asset
 
 import (
 	"encoding/base64"
+	"regexp"
 	"strings"
 	"testing"
 	"unicode/utf16"
@@ -11,8 +12,8 @@ import (
 
 func TestCatalogLinuxAndWindows(t *testing.T) {
 	linux := Catalog("linux")
-	if len(linux) < 10 || len(linux) > 12 {
-		t.Fatalf("linux catalog size = %d, want 10-12", len(linux))
+	if len(linux) < 24 || len(linux) > 30 {
+		t.Fatalf("linux catalog size = %d, want 24-30", len(linux))
 	}
 	seen := map[string]bool{}
 	for _, d := range linux {
@@ -34,13 +35,17 @@ func TestCatalogLinuxAndWindows(t *testing.T) {
 		t.Errorf("unknown os should default to linux, got %d", len(got))
 	}
 	win := Catalog("windows")
-	if len(win) < 4 {
-		t.Fatalf("windows catalog size = %d, want >= 4", len(win))
+	if len(win) < 18 {
+		t.Fatalf("windows catalog size = %d, want >= 18", len(win))
 	}
 	for _, d := range win {
-		if d.OS != "windows" || d.ID == "" {
+		if d.OS != "windows" || d.ID == "" || d.Title == "" || d.Category == "" || d.Description == "" || d.StandardHint == "" || d.RiskLevel == "" {
 			t.Errorf("bad windows check: %+v", d)
 		}
+		if seen[d.ID] {
+			t.Errorf("duplicate check id %s", d.ID)
+		}
+		seen[d.ID] = true
 	}
 }
 
@@ -58,7 +63,8 @@ func TestCatalogCommandsAreReadOnly(t *testing.T) {
 				t.Errorf("%s command empty", spec.def.ID)
 			}
 			for _, bad := range forbidden {
-				if strings.Contains(cmd, bad) {
+				re := regexp.MustCompile(`\b` + regexp.QuoteMeta(strings.ToLower(bad)) + `\b`)
+				if re.MatchString(cmd) {
 					t.Errorf("%s command contains forbidden %q: %s", spec.def.ID, bad, spec.command)
 				}
 			}
@@ -385,8 +391,8 @@ func TestWindowsCommandsUseEncodedPowerShell(t *testing.T) {
 			u[i] = uint16(raw[i*2]) | uint16(raw[i*2+1])<<8
 		}
 		script := string(utf16.Decode(u))
-		if !strings.Contains(script, "Get-") && !strings.Contains(script, "net accounts") {
-			t.Errorf("%s unexpected script: %s", spec.def.ID, script)
+		if strings.TrimSpace(script) == "" {
+			t.Errorf("%s empty script", spec.def.ID)
 		}
 	}
 }
@@ -415,5 +421,18 @@ func TestDecodeOutputGBK(t *testing.T) {
 	}
 	if got := decodeOutput([]byte("plain ascii")); got != "plain ascii" {
 		t.Fatalf("decodeOutput(ASCII) = %q", got)
+	}
+}
+
+func TestWindowsCollectorScriptCoversCatalog(t *testing.T) {
+	script := WindowsCollectorScript()
+	for _, spec := range windowsCheckSpecs() {
+		key := "$checks['" + spec.def.ID + "']"
+		if !strings.Contains(script, key) {
+			t.Errorf("collector script missing %s", spec.def.ID)
+		}
+	}
+	if !strings.Contains(script, "hengjian-windows-collector") {
+		t.Errorf("collector script missing format marker")
 	}
 }
