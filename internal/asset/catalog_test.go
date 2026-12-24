@@ -1,8 +1,12 @@
 package asset
 
 import (
+	"encoding/base64"
 	"strings"
 	"testing"
+	"unicode/utf16"
+
+	"golang.org/x/text/encoding/simplifiedchinese"
 )
 
 func TestCatalogLinuxAndWindows(t *testing.T) {
@@ -361,5 +365,55 @@ func TestEvaluatorsWindows(t *testing.T) {
 	}
 	if status, _ := evalWinLocalAdmins("HOST\\Administrator\nHOST\\ops\n"); status != "info" {
 		t.Errorf("win local admins = %q", status)
+	}
+}
+
+func TestWindowsCommandsUseEncodedPowerShell(t *testing.T) {
+	const prefix = "powershell -NoProfile -NonInteractive -EncodedCommand "
+	for _, spec := range specsForOS("windows") {
+		if !strings.HasPrefix(spec.command, prefix) {
+			t.Errorf("%s command not encoded: %s", spec.def.ID, spec.command)
+			continue
+		}
+		raw, err := base64.StdEncoding.DecodeString(strings.TrimPrefix(spec.command, prefix))
+		if err != nil || len(raw) < 2 || len(raw)%2 != 0 {
+			t.Errorf("%s invalid encoded command: %v", spec.def.ID, err)
+			continue
+		}
+		u := make([]uint16, len(raw)/2)
+		for i := range u {
+			u[i] = uint16(raw[i*2]) | uint16(raw[i*2+1])<<8
+		}
+		script := string(utf16.Decode(u))
+		if !strings.Contains(script, "Get-") && !strings.Contains(script, "net accounts") {
+			t.Errorf("%s unexpected script: %s", spec.def.ID, script)
+		}
+	}
+}
+
+func TestEvaluatorsWindowsLocalized(t *testing.T) {
+	zh := "强制用户在时间到期之后多久必须注销?: 从不\r\n密码最短使用期限: 0 天\r\n密码最长使用期限: 42 天\r\n密码长度最小值: 12 个字符\r\n密码历史记录: 5\r\n"
+	if status, summary := evalWinPasswordPolicy(zh); status != "pass" {
+		t.Errorf("zh password policy = %q (%s)", status, summary)
+	}
+	if status, _ := evalWinPasswordPolicy("密码长度最小值: 8\r\n密码最长使用期限: 从不\r\n"); status != "warn" {
+		t.Errorf("zh password policy never expires = %q", status)
+	}
+	if status, summary := evalWinPasswordPolicy("Maximum password age (days): 90\nMinimum password length: 8\n"); status != "pass" {
+		t.Errorf("en password policy with (days) = %q (%s)", status, summary)
+	}
+}
+
+func TestDecodeOutputGBK(t *testing.T) {
+	want := "密码最长使用期限: 42 天"
+	gbk, err := simplifiedchinese.GB18030.NewEncoder().Bytes([]byte(want))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := decodeOutput(gbk); got != want {
+		t.Fatalf("decodeOutput(GBK) = %q, want %q", got, want)
+	}
+	if got := decodeOutput([]byte("plain ascii")); got != "plain ascii" {
+		t.Fatalf("decodeOutput(ASCII) = %q", got)
 	}
 }

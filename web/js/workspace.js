@@ -705,7 +705,7 @@
         <div class="form-grid">
           <div class="field"><label>资产名称 <span class="req">*</span></label><input id="ws-a-name" type="text" placeholder="例如：核心业务服务器-01" /></div>
           <div class="field"><label>主机地址 / IP <span class="req">*</span></label><input id="ws-a-host" type="text" placeholder="例如：192.168.1.10" /></div>
-          <div class="field"><label>SSH 端口</label><input id="ws-a-port" type="number" min="1" max="65535" value="22" /></div>
+          <div class="field"><label>SSH 端口（OpenSSH）</label><input id="ws-a-port" type="number" min="1" max="65535" value="22" /><div class="hint">Windows 需启用 OpenSSH Server，默认 22；不是 RDP 3389</div></div>
           <div class="field"><label>操作系统</label><select id="ws-a-os"><option value="linux">Linux</option><option value="windows">Windows</option></select></div>
           <div class="field"><label>登录用户名</label><input id="ws-a-user" type="text" placeholder="例如：root / auditor" /></div>
           <div class="field"><label>认证方式</label><select id="ws-a-auth"><option value="password">密码认证</option><option value="key">私钥认证</option></select></div>

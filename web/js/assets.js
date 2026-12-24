@@ -613,7 +613,7 @@
         <div class="field"><label>所属项目 <span class="req">*</span></label><select id="am-project"><option value="">请选择项目…</option>${projectOptions}</select></div>
         <div class="field"><label>资产名称 <span class="req">*</span></label><input id="am-name" type="text" value="${esc(a.name || '')}" placeholder="例如：核心业务服务器-01" /></div>
         <div class="field"><label>主机地址 / IP <span class="req">*</span></label><input id="am-host" type="text" value="${esc(a.host || '')}" placeholder="例如：192.168.1.10 或 host.example.com" /></div>
-        <div class="field"><label>SSH 端口</label><input id="am-port" type="number" min="1" max="65535" value="${Number(a.port) || 22}" style="max-width:140px" /></div>
+        <div class="field"><label>SSH 端口（OpenSSH）</label><input id="am-port" type="number" min="1" max="65535" value="${Number(a.port) || 22}" style="max-width:140px" /><div class="hint">Windows 需启用 OpenSSH Server，默认 22；不是 RDP 3389</div></div>
         <div class="field"><label>操作系统</label><select id="am-os">${optionsHtml(OS_MAP, a.os || 'linux')}</select></div>
         <div class="field"><label>资产类型</label><select id="am-type">${optionsHtml(TYPE_MAP, a.asset_type || 'server')}</select></div>
         <div class="field"><label>运行环境</label><select id="am-env">${optionsHtml(ENV_MAP, a.environment || 'production')}</select></div>

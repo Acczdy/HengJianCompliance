@@ -11,6 +11,7 @@ import (
 	"unicode/utf8"
 
 	"golang.org/x/crypto/ssh"
+	"golang.org/x/text/encoding/simplifiedchinese"
 
 	"data-security-assessor/internal/model"
 	"data-security-assessor/internal/sensitive"
@@ -86,7 +87,7 @@ func dialAsset(ctx context.Context, a model.Asset) (*ssh.Client, error) {
 		if ctx.Err() != nil {
 			return nil, ctx.Err()
 		}
-		return nil, fmt.Errorf("无法连接 %s：%s", addr, safeErr(err))
+		return nil, fmt.Errorf("无法连接 %s：%s%s", addr, safeErr(err), sshPortHint(a, port))
 	}
 	deadline := time.Now().Add(connectTimeout)
 	if d, ok := ctx.Deadline(); ok && d.Before(deadline) {
@@ -108,10 +109,17 @@ func dialAsset(ctx context.Context, a model.Asset) (*ssh.Client, error) {
 		if ctx.Err() != nil {
 			return nil, ctx.Err()
 		}
-		return nil, fmt.Errorf("SSH 认证或握手失败（%s）：%s", addr, safeErr(err))
+		return nil, fmt.Errorf("SSH 认证或握手失败（%s）：%s%s", addr, safeErr(err), sshPortHint(a, port))
 	}
 	_ = conn.SetDeadline(time.Time{})
 	return ssh.NewClient(sshConn, chans, reqs), nil
+}
+
+func sshPortHint(a model.Asset, port int) string {
+	if normalizeOS(a.OS) == "windows" && port == 3389 {
+		return "（Windows 远程核查使用 SSH，请启用 OpenSSH Server 并填写 SSH 端口，默认 22，而不是 RDP 3389）"
+	}
+	return ""
 }
 
 // runSSHCommand executes one allowlisted command with a timeout and returns
@@ -151,7 +159,7 @@ func runSSHCommand(ctx context.Context, client *ssh.Client, command string, time
 		_ = sess.Close()
 		return "", fmt.Errorf("命令执行超时（超过 %s）", timeout)
 	case r := <-ch:
-		out := truncateOutput(string(r.out), maxOutputBytes)
+		out := truncateOutput(decodeOutput(r.out), maxOutputBytes)
 		if r.err != nil {
 			// A non-zero exit status only means the remote command's last
 			// statement failed (e.g. grep found nothing); the output is still
@@ -165,6 +173,16 @@ func runSSHCommand(ctx context.Context, client *ssh.Client, command string, time
 		}
 		return out, nil
 	}
+}
+
+func decodeOutput(b []byte) string {
+	if utf8.Valid(b) {
+		return string(b)
+	}
+	if decoded, err := simplifiedchinese.GB18030.NewDecoder().Bytes(b); err == nil && utf8.Valid(decoded) {
+		return string(decoded)
+	}
+	return strings.ToValidUTF8(string(b), "")
 }
 
 func truncateOutput(s string, max int) string {

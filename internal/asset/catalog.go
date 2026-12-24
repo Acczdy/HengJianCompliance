@@ -4,12 +4,14 @@
 package asset
 
 import (
+	"encoding/base64"
 	"fmt"
 	"regexp"
 	"sort"
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf16"
 
 	"data-security-assessor/internal/model"
 )
@@ -202,7 +204,13 @@ func linuxCheckSpecs() []checkSpec {
 }
 
 func winPS(script string) string {
-	return `powershell -NoProfile -NonInteractive -Command "` + script + `"`
+	encoded := utf16.Encode([]rune(script))
+	raw := make([]byte, len(encoded)*2)
+	for i, r := range encoded {
+		raw[i*2] = byte(r)
+		raw[i*2+1] = byte(r >> 8)
+	}
+	return "powershell -NoProfile -NonInteractive -EncodedCommand " + base64.StdEncoding.EncodeToString(raw)
 }
 
 func windowsCheckSpecs() []checkSpec {
@@ -253,7 +261,7 @@ func windowsCheckSpecs() []checkSpec {
 				Description:  "列出本机 Administrators 组成员，供人工复核是否遵循最小权限。",
 				StandardHint: "等保2.0 安全计算环境-访问控制（特权账号管理）", RiskLevel: "medium", OS: "windows",
 			},
-			command: winPS(`Get-LocalGroupMember -Group Administrators | Select-Object -ExpandProperty Name`),
+			command: winPS(`Get-LocalGroupMember -SID S-1-5-32-544 | Select-Object -ExpandProperty Name`),
 			timeout: defaultCheckTimeout,
 			eval:    evalWinLocalAdmins,
 		},
@@ -864,17 +872,19 @@ func evalWinOSInfo(output string) (string, string) {
 }
 
 var (
-	reWinMinLen = regexp.MustCompile(`(?i)minimum password length\s*:?\s*(\d+)`)
-	reWinMaxAge = regexp.MustCompile(`(?i)maximum password age\s*:?\s*(\d+)`)
-	reWinHist   = regexp.MustCompile(`(?i)password history length\s*:?\s*(\d+)`)
+	reWinMinLen      = regexp.MustCompile(`(?i)(?:minimum password length|密码长度最小值|密码最短长度|最小密码长度)\s*[:：]?\s*(\d+)`)
+	reWinMaxAge      = regexp.MustCompile(`(?i)(?:maximum password age[^\n:：]*|密码最长使用期限|密码最长有效期|密码期限)\s*[:：]?\s*(\d+)`)
+	reWinMaxAgeNever = regexp.MustCompile(`(?i)(?:maximum password age[^\n:：]*|密码最长使用期限|密码最长有效期|密码期限)\s*[:：]?\s*(?:Never|Unlimited|从不|无限制|永不过期)`)
+	reWinHist        = regexp.MustCompile(`(?i)(?:password history length|密码历史记录|强制密码历史)\s*[:：]?\s*(\d+)`)
 )
 
 func evalWinPasswordPolicy(output string) (string, string) {
 	minLen := reWinMinLen.FindStringSubmatch(output)
 	maxAge := reWinMaxAge.FindStringSubmatch(output)
+	maxAgeNever := reWinMaxAgeNever.MatchString(output)
 	hist := reWinHist.FindStringSubmatch(output)
-	if minLen == nil && maxAge == nil {
-		return "warn", "未能解析 Windows 口令策略输出（可能为本地化输出或权限不足），建议人工核查"
+	if minLen == nil && maxAge == nil && !maxAgeNever {
+		return "warn", "未能解析 Windows 口令策略输出（可能为权限不足），建议人工核查"
 	}
 	summary := "Windows 口令策略："
 	var issues []string
@@ -891,6 +901,9 @@ func evalWinPasswordPolicy(output string) (string, string) {
 		if n <= 0 || n > 90 {
 			issues = append(issues, "最长有效期未设置或超过 90 天")
 		}
+	} else if maxAgeNever {
+		summary += "最长有效期未设置；"
+		issues = append(issues, "最长有效期未设置")
 	}
 	if hist != nil {
 		summary += "口令历史 " + hist[1] + " 次"

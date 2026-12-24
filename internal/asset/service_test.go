@@ -800,3 +800,15 @@ func TestBuildStandardGraph(t *testing.T) {
 		t.Fatal("missing standard should error")
 	}
 }
+
+func TestSSHPortHintForWindowsRDP(t *testing.T) {
+	if hint := sshPortHint(model.Asset{OS: "windows"}, 3389); !strings.Contains(hint, "OpenSSH") {
+		t.Errorf("windows 3389 hint = %q", hint)
+	}
+	if hint := sshPortHint(model.Asset{OS: "windows"}, 22); hint != "" {
+		t.Errorf("windows 22 unexpected hint = %q", hint)
+	}
+	if hint := sshPortHint(model.Asset{OS: "linux"}, 3389); hint != "" {
+		t.Errorf("linux 3389 unexpected hint = %q", hint)
+	}
+}
