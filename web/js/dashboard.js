@@ -19,7 +19,7 @@
     standards: '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>',
   };
   const SCENARIOS = [
-    { kind: 'djbh', mark: '盾', title: '等保测评', standard: 'GB/T 22239-2019', flow: ['标准', '资产', '核查', '报告'], cta: '开始等保测评' },
+    { kind: 'djbh', mark: '盾', title: '等保测评', standard: 'GB/T 22239-2019 · 一/二/三级', flow: ['标准', '资产', '核查', '报告'], cta: '开始等保测评' },
     { kind: 'data-security', mark: '数', title: '数据安全评估', standard: 'GB/T 45577-2025', flow: ['标准', '材料', '记录', '报告'], cta: '开始数据安全评估' },
     { kind: 'other', mark: '规', title: '其他合规评估', standard: '法律法规 / 自定义', flow: ['标准', '材料', '记录', '报告'], cta: '新建合规测评' },
   ];

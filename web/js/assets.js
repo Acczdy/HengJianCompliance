@@ -245,11 +245,11 @@
     if (assets.length === 1) {
       const a = assets[0];
       const name = a.name || a.host || a.id;
-      return `请对资产「${name}」（asset_id=${a.id}）执行远程只读核查：必须实际调用 run_asset_assessment（asset_id=${a.id}）完成逐项检查，不要仅查询历史记录；完成后汇总测评结论、风险项与整改建议。`;
+      return `请对资产「${name}」（asset_id=${a.id}）执行只读核查：必须实际调用 run_asset_assessment（asset_id=${a.id}）完成逐项检查，不要仅查询历史记录；完成后汇总测评结论、风险项与整改建议。`;
     }
     const list = assets.map(a => `- ${a.name || a.host || a.id}（asset_id=${a.id}）`).join('\n');
     const idList = assets.map(a => a.id).join(', ');
-    return `请对以下 ${assets.length} 台资产逐一执行远程只读核查（asset_ids: ${idList}）：\n${list}\n必须实际调用 run_asset_assessment 对每台资产分别发起核查，不要仅查询历史记录；全部完成后统一汇总测评结论、风险项与整改建议。`;
+    return `请对以下 ${assets.length} 台资产逐一执行只读核查（asset_ids: ${idList}）：\n${list}\n必须实际调用 run_asset_assessment 对每台资产分别发起核查，不要仅查询历史记录；全部完成后统一汇总测评结论、风险项与整改建议。`;
   }
 
   async function launchChatAssess(ids, pid) {
@@ -334,7 +334,7 @@
       el.innerHTML = `<div class="empty">
         <div class="empty-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01M11 7.5h6M11 16.5h6"/></svg></div>
         <h3>${S.filters.projectId ? '当前项目还没有登记资产' : '资产清单为空'}</h3>
-        <p>登记主机地址与登录凭据后，可按项目发起远程核查测评；每项检查结果会归档为“远程核查”证据材料。</p>
+        <p>添加服务器、终端或数据库资产后，可按项目发起只读核查；每项检查结果会自动归档为“核查”证据材料。</p>
         <button class="btn btn-primary" id="assets-empty-add">+ 新建资产</button>
       </div>`;
       const add = document.getElementById('assets-empty-add');
@@ -390,7 +390,7 @@
         </td>
         <td><span class="chip chip-project">${esc(projectNameOf(a) || '未关联项目')}</span></td>
         <td>
-          <div class="flex gap-6 wrap"><span class="badge badge-gray">${esc(optLabel(OS_MAP, a.os))}</span><span class="badge badge-gray">${esc(optLabel(TYPE_MAP, a.asset_type) + dbTypeLabel(a))}</span></div>
+          <div class="flex gap-6 wrap">${isDatabaseAsset(a) ? '' : `<span class="badge badge-gray">${esc(optLabel(OS_MAP, a.os))}</span>`}<span class="badge badge-gray">${esc(optLabel(TYPE_MAP, a.asset_type) + dbTypeLabel(a))}</span></div>
           <div class="cell-sub">${esc(optLabel(ENV_MAP, a.environment))}</div>
         </td>
         <td>
@@ -654,7 +654,7 @@
         <div class="field"><label>资产名称 <span class="req">*</span></label><input id="am-name" type="text" value="${esc(a.name || '')}" placeholder="例如：核心业务服务器-01" /></div>
         <div class="field"><label>主机地址 / IP <span class="req">*</span></label><input id="am-host" type="text" value="${esc(a.host || '')}" placeholder="例如：192.168.1.10 或 host.example.com" /></div>
         <div class="field"><label>资产类型</label><select id="am-type">${optionsHtml(TYPE_MAP, a.asset_type || 'server')}</select></div>
-        <div class="field"><label>操作系统</label><select id="am-os">${optionsHtml(OS_MAP, a.os || 'linux')}</select></div>
+        <div class="field" id="am-os-wrap"><label>操作系统</label><select id="am-os">${optionsHtml(OS_MAP, a.os || 'linux')}</select></div>
         <div class="field" id="am-dbtype-wrap"><label>数据库类型</label><select id="am-dbtype">${optionsHtml(DB_TYPE_MAP, a.db_type || 'mysql')}</select></div>
         <div class="field"><label>端口</label><input id="am-port" type="number" min="1" max="65535" value="${Number(a.port) || defaultPortFor(a.os || 'linux', a.asset_type || 'server', a.db_type || 'mysql')}" style="max-width:140px" /><div class="hint">Linux 22 · Windows 3389 · 数据库按类型匹配</div></div>
         <div class="field"><label>运行环境</label><select id="am-env">${optionsHtml(ENV_MAP, a.environment || 'production')}</select></div>
@@ -663,11 +663,11 @@
         <div class="field"><label>所属部门</label><input id="am-department" type="text" value="${esc(a.department || '')}" placeholder="例如：信息中心 / 运维部" /></div>
         <div class="field full"><label>标签（逗号分隔）</label><input id="am-tags" type="text" value="${esc(tagsValue)}" placeholder="例如：核心业务, 互联网暴露, 数据库" /></div>
         <div class="field"><label>登录用户名</label><input id="am-username" type="text" value="${esc(a.username || '')}" placeholder="例如：root / auditor" /></div>
-        <div class="field"><label>认证方式</label><select id="am-auth">${optionsHtml([['password', '密码认证'], ['key', '私钥认证']], authType)}</select></div>
+        <div class="field" id="am-auth-wrap"><label>认证方式</label><select id="am-auth">${optionsHtml([['password', '密码认证'], ['key', '私钥认证']], authType)}</select></div>
         <div class="field full" id="am-password-wrap">
           <label>登录密码 ${editing && a.has_password ? '<span class="badge badge-green">已保存</span>' : ''}</label>
           <input id="am-password" type="password" autocomplete="new-password" placeholder="${esc(pwdPlaceholder)}" />
-          <div class="hint">${editing && a.has_password ? '已保存凭据不会回显，留空表示保持原密码不变。' : '密码仅用于远程核查登录，保存后不会回显。'}</div>
+          <div class="hint" id="am-pwd-hint">${editing && a.has_password ? '已保存凭据不会回显，留空表示保持原密码不变。' : '密码仅用于核查连接，保存后不会回显。'}</div>
         </div>
         <div class="field full" id="am-key-wrap">
           <label>私钥 ${editing && a.has_private_key ? '<span class="badge badge-green">已保存</span>' : ''}</label>
@@ -693,34 +693,47 @@
         const osSel = $('#am-os', root);
         const typeSel = $('#am-type', root);
         const dbSel = $('#am-dbtype', root);
+        const authSel = $('#am-auth', root);
+        const osWrap = $('#am-os-wrap', root);
         const dbWrap = $('#am-dbtype-wrap', root);
+        const authWrap = $('#am-auth-wrap', root);
+        const pWrap = $('#am-password-wrap', root);
+        const kWrap = $('#am-key-wrap', root);
+        const passWrap = $('#am-pass-wrap', root);
         const initType = typeSel ? typeSel.value : 'server';
         const initDb = dbSel ? dbSel.value : 'mysql';
         let lastDefault = defaultPortFor(osSel ? osSel.value : 'linux', initType, initDb);
-        const syncAssetFields = () => {
-          const isDb = !!typeSel && typeSel.value === 'database';
-          if (dbWrap) dbWrap.classList.toggle('hidden', !isDb);
-          if (!portInput) return;
-          const nextDefault = defaultPortFor(osSel ? osSel.value : 'linux', typeSel ? typeSel.value : 'server', dbSel ? dbSel.value : 'mysql');
-          const cur = Number(portInput.value || 0);
-          if (!cur || cur === lastDefault) portInput.value = nextDefault;
-          lastDefault = nextDefault;
-        };
-        if (osSel) osSel.onchange = syncAssetFields;
-        if (typeSel) typeSel.onchange = syncAssetFields;
-        if (dbSel) dbSel.onchange = syncAssetFields;
-        syncAssetFields();
-        const authSel = $('#am-auth', root);
+        const pwdHint = $('#am-pwd-hint', root);
         const toggleAuth = () => {
-          const isPwd = authSel.value !== 'key';
-          const pWrap = $('#am-password-wrap', root);
-          const kWrap = $('#am-key-wrap', root);
-          const passWrap = $('#am-pass-wrap', root);
+          const isDb = typeSel && typeSel.value === 'database';
+          const isWin = osSel && osSel.value === 'windows';
+          const forcePwd = isDb || isWin;
+          if (authSel && forcePwd) authSel.value = 'password';
+          if (authWrap) authWrap.classList.toggle('hidden', !!forcePwd);
+          const isPwd = !authSel || authSel.value !== 'key';
           if (pWrap) pWrap.classList.toggle('hidden', !isPwd);
           if (kWrap) kWrap.classList.toggle('hidden', isPwd);
           if (passWrap) passWrap.classList.toggle('hidden', isPwd);
+          if (pwdHint && !editing) {
+            pwdHint.textContent = isDb ? '用于直连数据库认证，保存后不会回显。' : (isWin ? 'Windows 本地采集不依赖此处凭据，可留空；保存后不会回显。' : '密码仅用于核查连接，保存后不会回显。');
+          }
         };
-        if (authSel) { authSel.onchange = toggleAuth; toggleAuth(); }
+        const syncAssetFields = (forcePort) => {
+          const isDb = !!typeSel && typeSel.value === 'database';
+          if (osWrap) osWrap.classList.toggle('hidden', isDb);
+          if (dbWrap) dbWrap.classList.toggle('hidden', !isDb);
+          toggleAuth();
+          if (!portInput) return;
+          const nextDefault = defaultPortFor(osSel ? osSel.value : 'linux', typeSel ? typeSel.value : 'server', dbSel ? dbSel.value : 'mysql');
+          const cur = Number(portInput.value || 0);
+          if (forcePort || !cur || cur === lastDefault) portInput.value = nextDefault;
+          lastDefault = nextDefault;
+        };
+        if (osSel) osSel.onchange = () => syncAssetFields(false);
+        if (typeSel) typeSel.onchange = () => syncAssetFields(true);
+        if (dbSel) dbSel.onchange = () => syncAssetFields(true);
+        if (authSel) authSel.onchange = toggleAuth;
+        syncAssetFields(false);
         const cancelBtn = $('#am-cancel', root);
         if (cancelBtn) cancelBtn.onclick = () => closeModal();
         const testBtn = $('#am-test', root);
@@ -891,20 +904,23 @@
 
   function renderAssetMeta(a) {
     const tags = safeTags(a.tags);
+    const isDB = isDatabaseAsset(a);
+    const simplePwd = isDB || isWindowsAsset(a);
     const items = [
       ['所属项目', esc(projectNameOf(a) || '—')],
       ['主机地址', `<span class="mono">${esc((a.host || '—') + (a.port ? ':' + a.port : ''))}</span>`],
-      ['操作系统', esc(optLabel(OS_MAP, a.os))],
+      ...(isDB ? [['数据库类型', esc(optLabel(DB_TYPE_MAP, a.db_type || 'mysql'))]] : [['操作系统', esc(optLabel(OS_MAP, a.os))]]),
       ['资产类型', esc(optLabel(TYPE_MAP, a.asset_type))],
-      ...(isDatabaseAsset(a) ? [['数据库类型', esc(optLabel(DB_TYPE_MAP, a.db_type || 'mysql'))]] : []),
       ['运行环境', esc(optLabel(ENV_MAP, a.environment))],
       ['重要级别', critBadge(a.criticality)],
       ['负责人', esc(a.owner || '—')],
       ['所属部门', esc(a.department || '—')],
       ['启用状态', a.enabled === false ? '<span class="badge badge-gray">已停用</span>' : '<span class="badge badge-green">启用中</span>'],
       ['登录用户名', `<span class="mono">${esc(a.username || '—')}</span>`],
-      ['认证方式', esc(authLabel(a.auth_type))],
-      ['凭据状态', `${a.has_password ? '<span class="badge badge-green">已保存密码</span>' : '<span class="badge badge-gray">未保存密码</span>'} ${a.has_private_key ? '<span class="badge badge-green">已保存私钥</span>' : '<span class="badge badge-gray">未保存私钥</span>'}`],
+      ...(simplePwd ? [] : [['认证方式', esc(authLabel(a.auth_type))]]),
+      ['凭据状态', simplePwd
+        ? (a.has_password ? '<span class="badge badge-green">已保存密码</span>' : '<span class="badge badge-gray">未保存密码</span>')
+        : `${a.has_password ? '<span class="badge badge-green">已保存密码</span>' : '<span class="badge badge-gray">未保存密码</span>'} ${a.has_private_key ? '<span class="badge badge-green">已保存私钥</span>' : '<span class="badge badge-gray">未保存私钥</span>'}`],
       ['最近测评', a.last_checked_at ? esc(fmtDate(a.last_checked_at)) : '<span class="muted">未测评</span>'],
       ['创建时间', esc(fmtDate(a.created_at))],
       ['更新时间', esc(fmtDate(a.updated_at))],
@@ -938,8 +954,8 @@
     if (!run) {
       return `<div class="empty sm">
         <h3>暂无核查记录</h3>
-        <p>该资产还没有执行过远程核查。点击“开始远程核查”，结果会自动归档为“远程核查”证据材料。</p>
-        <button class="btn btn-primary btn-sm" id="asset-view-assess">开始远程核查</button>
+        <p>该资产还没有执行过核查。点击“开始核查”，结果会自动归档为证据材料。</p>
+        <button class="btn btn-primary btn-sm" id="asset-view-assess">开始核查</button>
       </div>`;
     }
     const results = Array.isArray(run.results) ? run.results : [];
@@ -1011,7 +1027,7 @@
             ${renderAssetMeta(a)}
             <div class="asset-section-title">最近一次测评 ${run ? runStatusBadge(run.status) : ''}</div>
             ${renderRunBlock(run)}
-            ${run ? `<div class="notice asset-evidence-note">远程核查结果已保存为“远程核查”证据材料${run.evidence_doc_id ? `（材料 ID：<span class="mono">${esc(run.evidence_doc_id)}</span>）` : ''}，可在材料库或所属项目的材料中查看。</div>` : ''}`;
+            ${run ? `<div class="notice asset-evidence-note">核查结果已保存为证据材料${run.evidence_doc_id ? `（材料 ID：<span class="mono">${esc(run.evidence_doc_id)}</span>）` : ''}，可在材料库或所属项目的材料中查看。</div>` : ''}`;
         }
         if (foot) {
           foot.innerHTML = `<div class="left"><button class="btn btn-ghost btn-sm" id="asset-view-evidence" type="button">查看材料库</button></div><button class="btn" id="asset-view-edit" type="button">编辑</button><button class="btn btn-primary" id="asset-view-close" type="button">关闭</button>`;
@@ -1121,7 +1137,7 @@
         <div class="page-head">
           <div>
             <h2>资产核查</h2>
-            <p class="page-desc">导入服务器地址后，先做连通性测试，再发起远程只读核查；核查结果会自动作为项目证据入库。</p>
+            <p class="page-desc">添加服务器、终端或数据库后，可测试连接并发起只读核查；核查结果会自动作为项目证据入库。</p>
           </div>
           <div class="page-actions">
             <button class="btn" id="assets-open-workspace">打开项目工作台</button>
@@ -1133,7 +1149,7 @@
 
         <div class="ws-flow-guide asset-guide">
           <span><b>1</b> 选择所属项目</span><i>→</i>
-          <span><b>2</b> 导入服务器地址</span><i>→</i>
+          <span><b>2</b> 添加服务器/数据库</span><i>→</i>
           <span><b>3</b> 连通性测试</span><i>→</i>
           <span><b>4</b> 开始核查并生成证据</span>
         </div>

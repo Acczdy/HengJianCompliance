@@ -61,7 +61,7 @@
     if (/djbh|22239|等保/i.test(text)) {
       return {
         key: 'djbh', label: '等保测评', standardHint: 'GB/T 22239-2019',
-        summary: '等保测评：导入服务器资产 → 连通性测试 → 远程只读核查 → 生成测评记录 → 输出等保报告',
+        summary: '等保测评：添加服务器/数据库 → 连通性测试 → 只读核查 → 生成测评记录 → 输出等保报告',
         primary: 'assets',
       };
     }
@@ -111,7 +111,7 @@
   }
 
   function sourceLabel(source) {
-    return ({ project: '项目上传', chat: '对话上传', remote_check: '远程核查', material_library: '材料库' })[source] || source || '项目材料';
+    return ({ project: '项目上传', chat: '对话上传', remote_check: '核查证据', material_library: '材料库' })[source] || source || '项目材料';
   }
 
   function stepData() {
@@ -140,7 +140,7 @@
     const d = stepData();
     if (!d.done1) return { step: 1, text: '下一步：完善项目范围与标准', label: '编辑项目', act: 'edit' };
     if (d.sc.key === 'djbh') {
-      if (!d.hasAssets) return { step: 2, text: '下一步：导入服务器资产', label: '导入资产', act: 'step', stepNo: 2 };
+      if (!d.hasAssets) return { step: 2, text: '下一步：添加服务器/数据库资产', label: '导入资产', act: 'step', stepNo: 2 };
       if (d.assessedAssets === 0) return { step: 2, text: '下一步：连通性测试并开始核查', label: '资产核查', act: 'step', stepNo: 2 };
     } else if (!d.hasDocs) {
       return { step: 2, text: '下一步：上传项目材料', label: '上传材料', act: 'step', stepNo: 2 };
@@ -243,7 +243,7 @@
       const status = a.assessment_status || '未测评';
       return `<tr data-ws-asset-row="${esc(a.id)}">
         <td><input type="checkbox" class="ws-asset-check" data-id="${esc(a.id)}" ${checked ? 'checked' : ''} aria-label="选择 ${esc(a.name || a.host)}" /></td>
-        <td><div class="cell-title">${esc(a.name || '未命名资产')}</div><div class="cell-sub">${esc(a.os || 'linux')} · ${esc(a.asset_type || '服务器')}${isDatabaseAsset(a) ? ' · ' + esc((WS_DB_TYPES.find(x => x[0] === (a.db_type || 'mysql')) || ['', a.db_type || 'mysql'])[1]) : ''}</div></td>
+        <td><div class="cell-title">${esc(a.name || '未命名资产')}</div><div class="cell-sub">${isDatabaseAsset(a) ? '数据库 · ' + esc((WS_DB_TYPES.find(x => x[0] === (a.db_type || 'mysql')) || ['', a.db_type || 'mysql'])[1]) : esc((a.os || 'linux') + ' · ' + (a.asset_type || '服务器'))}</div></td>
         <td><div class="mono">${esc((a.username ? a.username + '@' : '') + (a.host || '—') + (a.port ? ':' + a.port : ''))}</div>${a.description ? `<div class="cell-sub clamp">${esc(a.description)}</div>` : ''}</td>
         <td>${assetStatusBadge(a)}${running && a.progress ? `<div class="hint">${esc(a.progress)}% · ${esc(a.current_check || '核查中')}</div>` : ''}${a.last_error && a.assessment_status === '测评异常' ? `<div class="cell-sub clamp" title="${esc(a.last_error)}">${esc(a.last_error)}</div>` : ''}</td>
         <td><div class="table-actions">
@@ -256,7 +256,7 @@
     const hasAssets = assets.length > 0;
     return `<section class="ws-section">
       <div class="ws-section-head">
-        <div><h3>服务器资产${d.sc.key === 'djbh' ? '' : '（可选）'}</h3></div>
+        <div><h3>服务器与数据库资产${d.sc.key === 'djbh' ? '' : '（可选）'}</h3></div>
         <div class="ws-section-actions" data-perm="assets">
           <a class="btn btn-sm btn-ghost" href="/api/assets/import-template" download="asset-import-template.csv">下载模板</a>
           <button class="btn btn-sm" id="ws-import-assets" type="button">导入资产</button>
@@ -264,9 +264,9 @@
         </div>
       </div>
       <div class="ws-flow-guide">
-        <span><b>1</b> 导入服务器地址</span><i>→</i>
+        <span><b>1</b> 添加服务器/数据库</span><i>→</i>
         <span><b>2</b> 连通性测试</span><i>→</i>
-        <span><b>3</b> 开始远程核查</span><i>→</i>
+        <span><b>3</b> 开始核查</span><i>→</i>
         <span><b>4</b> 结果自动入库</span>
       </div>
       ${hasAssets ? `<div class="ws-asset-toolbar">
@@ -283,8 +283,8 @@
         <thead><tr><th style="width:32px"></th><th>资产</th><th>连接信息</th><th>核查状态</th><th style="width:230px">操作</th></tr></thead>
         <tbody>${rows}</tbody>
       </table></div>` : `<div class="ws-empty">
-        <strong>还没有服务器资产</strong>
-        <p>导入服务器地址或逐台添加资产。凭据仅保存在服务端。</p>
+        <strong>还没有资产</strong>
+        <p>添加服务器、终端或数据库资产。凭据仅保存在服务端。</p>
         <div class="flex gap-8 wrap" style="justify-content:center" data-perm="assets">
           <button class="btn btn-primary btn-sm" id="ws-empty-import-asset" type="button">导入资产</button>
           <button class="btn btn-sm" id="ws-empty-add-asset" type="button">+ 新增资产</button>
@@ -661,7 +661,7 @@
   function openImportModal() {
     if (!App.hasPerm('assets')) { toast('当前账号无资产管理权限', 'error'); return; }
     openModal({
-      title: '导入服务器资产',
+      title: '导入资产',
       wide: true,
       html: `
         <div class="notice" style="margin-bottom:12px">资产将导入当前项目：<strong>${esc((WS.project && WS.project.name) || '')}</strong>。支持 CSV / Excel 模板；登录凭据仅加密保存在服务端。</div>
@@ -733,12 +733,12 @@
           <div class="field"><label>资产名称 <span class="req">*</span></label><input id="ws-a-name" type="text" placeholder="例如：核心业务服务器-01" /></div>
           <div class="field"><label>主机地址 / IP <span class="req">*</span></label><input id="ws-a-host" type="text" placeholder="例如：192.168.1.10" /></div>
           <div class="field"><label>资产类型</label><select id="ws-a-type">${WS_TYPES.map(([v, l]) => `<option value="${v}">${l}</option>`).join('')}</select></div>
-          <div class="field"><label>操作系统</label><select id="ws-a-os"><option value="linux">Linux</option><option value="windows">Windows</option></select></div>
+          <div class="field" id="ws-a-os-wrap"><label>操作系统</label><select id="ws-a-os"><option value="linux">Linux</option><option value="windows">Windows</option></select></div>
           <div class="field hidden" id="ws-a-dbtype-wrap"><label>数据库类型</label><select id="ws-a-dbtype">${WS_DB_TYPES.map(([v, l]) => `<option value="${v}">${l}</option>`).join('')}</select></div>
           <div class="field"><label>端口</label><input id="ws-a-port" type="number" min="1" max="65535" value="22" /><div class="hint">Linux 22 · Windows 3389 · 数据库按类型匹配</div></div>
           <div class="field"><label>登录用户名</label><input id="ws-a-user" type="text" placeholder="例如：root / auditor" /></div>
-          <div class="field"><label>认证方式</label><select id="ws-a-auth"><option value="password">密码认证</option><option value="key">私钥认证</option></select></div>
-          <div class="field full" id="ws-a-pwd-wrap"><label>登录密码</label><input id="ws-a-pwd" type="password" autocomplete="new-password" placeholder="用于远程只读核查" /></div>
+          <div class="field" id="ws-a-auth-wrap"><label>认证方式</label><select id="ws-a-auth"><option value="password">密码认证</option><option value="key">私钥认证</option></select></div>
+          <div class="field full" id="ws-a-pwd-wrap"><label>登录密码</label><input id="ws-a-pwd" type="password" autocomplete="new-password" placeholder="用于核查连接" /></div>
           <div class="field full hidden" id="ws-a-key-wrap"><label>私钥</label><textarea id="ws-a-key" class="mono" rows="4" placeholder="-----BEGIN OPENSSH PRIVATE KEY-----"></textarea></div>
           <div class="field full hidden" id="ws-a-pass-wrap"><label>私钥口令（可选）</label><input id="ws-a-pass" type="password" autocomplete="new-password" /></div>
           <div class="field full"><label>说明</label><input id="ws-a-desc" type="text" placeholder="可选，说明资产用途或所在区域" /></div>
@@ -749,29 +749,39 @@
         const osSel = $('#ws-a-os', root);
         const typeSel = $('#ws-a-type', root);
         const dbSel = $('#ws-a-dbtype', root);
+        const authSel = $('#ws-a-auth', root);
+        const osWrap = $('#ws-a-os-wrap', root);
         const dbWrap = $('#ws-a-dbtype-wrap', root);
+        const authWrap = $('#ws-a-auth-wrap', root);
+        const pWrap = $('#ws-a-pwd-wrap', root);
+        const kWrap = $('#ws-a-key-wrap', root);
+        const passWrap = $('#ws-a-pass-wrap', root);
         let lastDefault = 22;
-        const syncAssetFields = () => {
+        const toggleAuth = () => {
+          const forcePwd = (typeSel && typeSel.value === 'database') || (osSel && osSel.value === 'windows');
+          if (authSel && forcePwd) authSel.value = 'password';
+          if (authWrap) authWrap.classList.toggle('hidden', !!forcePwd);
+          const isPwd = !authSel || authSel.value !== 'key';
+          if (pWrap) pWrap.classList.toggle('hidden', !isPwd);
+          if (kWrap) kWrap.classList.toggle('hidden', isPwd);
+          if (passWrap) passWrap.classList.toggle('hidden', isPwd);
+        };
+        const syncAssetFields = (forcePort) => {
           const isDb = !!typeSel && typeSel.value === 'database';
+          if (osWrap) osWrap.classList.toggle('hidden', isDb);
           if (dbWrap) dbWrap.classList.toggle('hidden', !isDb);
+          toggleAuth();
           if (!portInput) return;
           const nextDefault = defaultAssetPort(osSel ? osSel.value : 'linux', typeSel ? typeSel.value : 'server', dbSel ? dbSel.value : 'mysql');
           const cur = Number(portInput.value || 0);
-          if (!cur || cur === lastDefault) portInput.value = nextDefault;
+          if (forcePort || !cur || cur === lastDefault) portInput.value = nextDefault;
           lastDefault = nextDefault;
         };
-        if (osSel) osSel.onchange = syncAssetFields;
-        if (typeSel) typeSel.onchange = syncAssetFields;
-        if (dbSel) dbSel.onchange = syncAssetFields;
-        syncAssetFields();
-        const authSel = $('#ws-a-auth', root);
-        const toggleAuth = () => {
-          const isPwd = authSel.value !== 'key';
-          $('#ws-a-pwd-wrap', root).classList.toggle('hidden', !isPwd);
-          $('#ws-a-key-wrap', root).classList.toggle('hidden', isPwd);
-          $('#ws-a-pass-wrap', root).classList.toggle('hidden', isPwd);
-        };
-        authSel.onchange = toggleAuth; toggleAuth();
+        if (osSel) osSel.onchange = () => syncAssetFields(false);
+        if (typeSel) typeSel.onchange = () => syncAssetFields(true);
+        if (dbSel) dbSel.onchange = () => syncAssetFields(true);
+        if (authSel) authSel.onchange = toggleAuth;
+        syncAssetFields(false);
         $('#ws-a-cancel', root).onclick = () => closeModal();
         $('#ws-a-save', root).onclick = async () => {
           const body = {
@@ -838,16 +848,16 @@
       }
       return;
     }
-    if (!App.hasPerm('chat')) { toast('当前账号无 AI 对话权限，无法发起远程核查', 'error'); return; }
+    if (!App.hasPerm('chat')) { toast('当前账号无 AI 对话权限，无法发起资产核查', 'error'); return; }
     if (typeof App.startChatAssessment !== 'function') { toast('AI 助手入口不可用', 'error'); return; }
     const single = chosen.length === 1;
     const a = chosen[0];
     const title = single ? `资产核查 · ${a.name || a.host || a.id}` : `批量资产核查 · ${(WS.project && WS.project.name) || ''}（${chosen.length} 台）`;
     const prompt = single
-      ? `请对资产「${a.name || a.host || a.id}」（asset_id=${a.id}）执行远程只读核查：必须实际调用 run_asset_assessment（asset_id=${a.id}）完成逐项检查，不要仅查询历史记录；完成后汇总测评结论、风险项与整改建议。`
-      : `请对以下 ${chosen.length} 台资产逐一执行远程只读核查（asset_ids: ${chosen.map(x => x.id).join(', ')}）：\n${chosen.map(x => `- ${x.name || x.host || x.id}（asset_id=${x.id}）`).join('\n')}\n必须实际调用 run_asset_assessment 对每台资产分别发起核查，不要仅查询历史记录；全部完成后统一汇总测评结论、风险项与整改建议。`;
+      ? `请对资产「${a.name || a.host || a.id}」（asset_id=${a.id}）执行只读核查：必须实际调用 run_asset_assessment（asset_id=${a.id}）完成逐项检查，不要仅查询历史记录；完成后汇总测评结论、风险项与整改建议。`
+      : `请对以下 ${chosen.length} 台资产逐一执行只读核查（asset_ids: ${chosen.map(x => x.id).join(', ')}）：\n${chosen.map(x => `- ${x.name || x.host || x.id}（asset_id=${x.id}）`).join('\n')}\n必须实际调用 run_asset_assessment 对每台资产分别发起核查，不要仅查询历史记录；全部完成后统一汇总测评结论、风险项与整改建议。`;
     try {
-      toast('正在打开 AI 助手发起远程只读核查，完成后返回项目工作台继续生成记录。', 'info', 5000);
+      toast('正在打开 AI 助手发起资产核查，完成后返回项目工作台继续生成记录。', 'info', 5000);
       await App.startChatAssessment({ projectId: WS.projectId, assetIds: chosen.map(x => x.id), title, prompt });
     } catch (err) { toast(err.message || String(err), 'error', 6000); }
   }

@@ -24,7 +24,9 @@
     RS.templates = data.templates || [];
     RS.templatesPage = 1;
     if (!RS.templateId || !RS.templates.some(t => t.id === RS.templateId)) {
-      RS.templateId = RS.templates.some(t => t.id === 'builtin-report-standard')
+      const levelTpl = defaultTemplateForStandard(RS.standardId);
+      if (levelTpl && RS.templates.some(t => t.id === levelTpl)) RS.templateId = levelTpl;
+      else RS.templateId = RS.templates.some(t => t.id === 'builtin-report-standard')
         ? 'builtin-report-standard'
         : ((RS.templates[0] && RS.templates[0].id) || '');
     }
@@ -541,6 +543,11 @@
       else RS.standardId = p.standard_id || '';
     }
     populateStandards();
+    const levelTpl = defaultTemplateForStandard(RS.standardId);
+    if (levelTpl && (RS.templates || []).some(t => t.id === levelTpl)) {
+      RS.templateId = levelTpl;
+      populateTemplates();
+    }
     await refreshReports();
   }
 

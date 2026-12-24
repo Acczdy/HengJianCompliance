@@ -145,7 +145,7 @@ func (s *Server) handleListAssets(w http.ResponseWriter, r *http.Request) {
 		}
 		if keyword != "" {
 			hay := strings.ToLower(strings.Join([]string{
-				it.Name, it.Host, it.Description, it.Owner, it.Department, it.ProjectName, strings.Join(it.Tags, " "),
+				it.Name, it.Host, it.OS, it.AssetType, it.DBType, it.Description, it.Owner, it.Department, it.ProjectName, strings.Join(it.Tags, " "),
 			}, " "))
 			if !strings.Contains(hay, keyword) {
 				continue
@@ -210,6 +210,9 @@ func (s *Server) handleCreateAsset(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	assetType := normalizeAssetTypeInput(in.AssetType)
+	if assetType == "" {
+		assetType = "server"
+	}
 	dbType, ok := normalizeAssetDBType(assetType, in.DBType)
 	if !ok {
 		writeError(w, http.StatusBadRequest, "数据库类型仅支持 mysql、postgresql、redis 或 mongodb")
@@ -346,7 +349,7 @@ func (s *Server) handleUpdateAsset(w http.ResponseWriter, r *http.Request) {
 	}
 	if in.Port != nil {
 		port := *in.Port
-		if port < 1 || port > 65535 {
+		if port < 0 || port > 65535 {
 			writeError(w, http.StatusBadRequest, "端口无效（范围 1-65535）")
 			return
 		}

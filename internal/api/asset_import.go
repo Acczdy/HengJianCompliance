@@ -243,6 +243,9 @@ func (s *Server) handleImportAssets(w http.ResponseWriter, r *http.Request) {
 			continue
 		}
 		assetType := mapImportLabel(cell("asset_type"), importTypeMap)
+		if assetType == "" {
+			assetType = "server"
+		}
 		dbType, ok := normalizeAssetDBType(assetType, cell("db_type"))
 		if !ok {
 			errs = append(errs, rowError{Row: ri + 1, Error: "数据库类型仅支持 mysql、postgresql、redis 或 mongodb"})

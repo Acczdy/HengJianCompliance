@@ -1199,6 +1199,11 @@ func (s *Service) runDatabaseAssessment(ctx context.Context, asset model.Asset, 
 		return failRun(err)
 	}
 	for _, spec := range specs {
+		run.CurrentCheckID = spec.def.ID
+		run.CurrentCheckTitle = spec.def.Title
+		if onProgress != nil {
+			onProgress(run)
+		}
 		status, summary := spec.eval(facts)
 		res := model.AssetCheckResult{
 			CheckID:      spec.def.ID,
@@ -1235,6 +1240,8 @@ func (s *Service) runDatabaseAssessment(ctx context.Context, asset model.Asset, 
 			onProgress(run)
 		}
 	}
+	run.CurrentCheckID = ""
+	run.CurrentCheckTitle = ""
 	fin := time.Now()
 	run.Status = "done"
 	run.Conclusion = computeConclusion(run.Failed, run.Warnings, run.Errors)

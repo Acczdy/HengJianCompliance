@@ -262,7 +262,7 @@
         projectId: S.session && S.session.project_id,
         assetIds: [assetNode.asset_id],
         title: '资产测评 · ' + (assetNode.label || assetNode.asset_id),
-        prompt: `请对资产「${assetNode.label || assetNode.asset_id}」（asset_id=${assetNode.asset_id}）执行远程只读核查：必须实际调用 run_asset_assessment（asset_id=${assetNode.asset_id}）完成逐项检查，不要仅查询历史记录；完成后汇总测评结论、风险项与整改建议。`,
+        prompt: `请对资产「${assetNode.label || assetNode.asset_id}」（asset_id=${assetNode.asset_id}）执行只读核查：必须实际调用 run_asset_assessment（asset_id=${assetNode.asset_id}）完成逐项检查，不要仅查询历史记录；完成后汇总测评结论、风险项与整改建议。`,
       });
     } catch (e) {
       toast(e.message || String(e), 'error');
