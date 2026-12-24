@@ -1,0 +1,41 @@
+name: hengjian-compliance
+
+services:
+  zhijian:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: hengjian-compliance:1.2.3
+    container_name: zhijian-assessor
+    labels:
+      org.opencontainers.image.authors: "Acczdy"
+      org.opencontainers.image.title: "HengJian Compliance"
+      org.opencontainers.image.version: "1.2.3"
+      org.opencontainers.image.source: "https://github.com/Acczdy/HengJianCompliance"
+      org.opencontainers.image.licenses: "Apache-2.0 AND LicenseRef-MITNC-1.1"
+    ports:
+      - "8092:8092"
+    volumes:
+      - ./data:/app/data
+    environment:
+      PORT: "8092"
+      DATA_DIR: /app/data
+      SKILLS_DIR: /app/skills
+      TZ: Asia/Shanghai
+      # Optional first-run model bootstrap. You can also configure in the Web UI.
+      LLM_PROTOCOL: ${LLM_PROTOCOL:-}
+      LLM_BASE_URL: ${LLM_BASE_URL:-}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      LLM_MODEL: ${LLM_MODEL:-}
+      LLM_PROVIDER_NAME: ${LLM_PROVIDER_NAME:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OPENAI_BASE_URL: ${OPENAI_BASE_URL:-}
+      OPENAI_MODEL: ${OPENAI_MODEL:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      ANTHROPIC_BASE_URL: ${ANTHROPIC_BASE_URL:-}
+      ANTHROPIC_MODEL: ${ANTHROPIC_MODEL:-}
+      HENGJIAN_MASTER_KEY: ${HENGJIAN_MASTER_KEY:-}
+      HENGJIAN_SECURE_COOKIES: ${HENGJIAN_SECURE_COOKIES:-false}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    restart: unless-stopped

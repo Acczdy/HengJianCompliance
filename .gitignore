@@ -1,0 +1,27 @@
+# Runtime data: contains model API keys, admin credentials, sessions, SSH credentials and assessment records
+data/
+bin/
+.env
+.env.*
+!.env.example
+*.log
+*.tmp
+*.key
+*.pem
+*.p12
+coverage.out
+__pycache__/
+*.pyc
+.DS_Store
+.idea/
+.vscode/
+
+# Standard source PDFs are copyrighted reference copies and are not distributed with the repository
+builtin/standards/source/*.pdf
+
+# Generated test documents are not distributed
+testdata/
+scripts/testdocs/
+
+# Local assistant settings
+.qoder/

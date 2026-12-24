@@ -1,0 +1,50 @@
+# {{.Title}}
+
+- **项目**：{{default "—" .ProjectName}}
+- **标准**：{{default "—" .StandardName}}
+- **报告日期**：{{.ReportDate}}
+- **模板**：{{default "—" .TemplateName}}
+- **生成时间**：{{.GeneratedAt}}
+
+---
+
+## 总体结论
+
+{{.ExecutiveSummary}}
+
+| 统计项 | 数量 |
+| --- | --- |
+| 符合 | {{.Stats.Conform}} |
+| 部分符合 | {{.Stats.Partial}} |
+| 不符合 | {{.Stats.NonConform}} |
+| 不适用 | {{.Stats.NotApplicable}} |
+| 高风险 | {{.Stats.HighRisk}} |
+| 中风险 | {{.Stats.MediumRisk}} |
+| 低风险 | {{.Stats.LowRisk}} |
+
+**指标覆盖率**：{{.Stats.Coverage}}（已评估 {{.Stats.Evaluated}} 项 / 共 {{.Stats.Total}} 项指标）
+
+## 主要问题
+
+{{.KeyFindings}}
+
+## 整改建议
+
+{{.RecommendationSummary}}
+
+## 测评结论列表
+
+{{if .Records}}{{range .Records}}- **{{.Clause}} {{.IndicatorTitle}}**：{{.Conclusion}}{{if ne .RiskLevel "-"}}（风险等级：{{.RiskLevel}}）{{end}} — {{default "无分析" .Analysis}}
+{{end}}{{else}}暂无测评记录。
+{{end}}
+## 证据索引
+
+{{.EvidenceAppendix}}
+
+## 测评材料清单
+
+{{.MaterialsTable}}
+
+---
+
+*本报告为简洁版测评报告，由系统依据测评记录与报告模板自动生成。*

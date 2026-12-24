@@ -1,0 +1,11 @@
+data/
+scripts/__pycache__/
+*.log
+*.tmp
+.git/
+.gitignore
+README.md
+.env
+builtin/standards/source/*.pdf
+testdata/
+scripts/testdocs/

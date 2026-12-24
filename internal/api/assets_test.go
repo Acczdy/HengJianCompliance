@@ -1,0 +1,351 @@
+package api
+
+import (
+	"bytes"
+	"encoding/json"
+	"net"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+
+	"data-security-assessor/internal/asset"
+	"data-security-assessor/internal/model"
+	"data-security-assessor/internal/retrieval"
+	"data-security-assessor/internal/store"
+)
+
+func newTestAPIServer(t *testing.T) (*Server, *store.Store) {
+	t.Helper()
+	st, err := store.New(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	svc := asset.New(st, retrieval.New(st))
+	s := &Server{store: st, asset: svc, mux: http.NewServeMux()}
+	s.routes()
+	return s, st
+}
+
+func doAPI(t *testing.T, s *Server, method, path string, body any) (int, []byte) {
+	t.Helper()
+	var rdr *bytes.Reader
+	if body != nil {
+		b, err := json.Marshal(body)
+		if err != nil {
+			t.Fatal(err)
+		}
+		rdr = bytes.NewReader(b)
+	} else {
+		rdr = bytes.NewReader(nil)
+	}
+	req := httptest.NewRequest(method, path, rdr)
+	if body != nil {
+		req.Header.Set("Content-Type", "application/json")
+	}
+	w := httptest.NewRecorder()
+	s.Handler().ServeHTTP(w, req)
+	return w.Code, w.Body.Bytes()
+}
+
+func closedTCPPort(t *testing.T) int {
+	t.Helper()
+	l, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := l.Addr().(*net.TCPAddr).Port
+	_ = l.Close()
+	return p
+}
+
+func TestAssetsAPICRUDListAndTest(t *testing.T) {
+	s, st := newTestAPIServer(t)
+	proj := &model.Project{ID: "proj-api", Name: "接口项目"}
+	if err := st.SaveProject(proj); err != nil {
+		t.Fatal(err)
+	}
+	port := closedTCPPort(t)
+
+	// Validation: missing project / name / host.
+	if code, _ := doAPI(t, s, "POST", "/api/assets", map[string]any{"project_id": "nope", "name": "x", "host": "1.1.1.1"}); code != http.StatusBadRequest {
+		t.Fatalf("missing project code = %d", code)
+	}
+	if code, _ := doAPI(t, s, "POST", "/api/assets", map[string]any{"project_id": proj.ID, "name": "", "host": "1.1.1.1"}); code != http.StatusBadRequest {
+		t.Fatalf("empty name code = %d", code)
+	}
+	if code, _ := doAPI(t, s, "POST", "/api/assets", map[string]any{"project_id": proj.ID, "name": "x", "host": ""}); code != http.StatusBadRequest {
+		t.Fatalf("empty host code = %d", code)
+	}
+
+	code, raw := doAPI(t, s, "POST", "/api/assets", map[string]any{
+		"project_id":  proj.ID,
+		"name":        "web-api-01",
+		"host":        "127.0.0.1",
+		"port":        port,
+		"username":    "root",
+		"password":    "ApiSecretPwd!",
+		"tags":        []string{"web", "prod"},
+		"environment": "production",
+		"asset_type":  "server",
+	})
+	if code != http.StatusOK {
+		t.Fatalf("create asset code = %d body=%s", code, raw)
+	}
+	if strings.Contains(string(raw), "ApiSecretPwd!") {
+		t.Fatalf("create response leaked password: %s", raw)
+	}
+	var created struct {
+		Asset  model.Asset           `json:"asset"`
+		Ledger model.AssetLedgerItem `json:"ledger"`
+	}
+	if err := json.Unmarshal(raw, &created); err != nil {
+		t.Fatal(err)
+	}
+	if created.Asset.ID == "" || created.Asset.Port != port || created.Asset.OS != "linux" || !created.Asset.Enabled || !created.Asset.HasPassword {
+		t.Fatalf("created asset wrong: %+v", created.Asset)
+	}
+	if created.Asset.ProjectName != proj.Name || created.Ledger.AssessmentStatus != "未测评" {
+		t.Fatalf("created ledger/asset metadata wrong: %+v / %+v", created.Asset, created.Ledger)
+	}
+	id := created.Asset.ID
+
+	// Stored password remains server-side.
+	stored, err := st.GetAsset(id)
+	if err != nil || stored.Password != "ApiSecretPwd!" {
+		t.Fatalf("stored secret missing: %+v err=%v", stored, err)
+	}
+
+	// List + filters.
+	code, raw = doAPI(t, s, "GET", "/api/assets?project_id="+proj.ID+"&keyword=web&status=未测评&os=linux&asset_type=server&environment=production", nil)
+	if code != http.StatusOK {
+		t.Fatalf("list code = %d", code)
+	}
+	var listed struct {
+		Assets []model.AssetLedgerItem `json:"assets"`
+		Total  int                     `json:"total"`
+	}
+	if err := json.Unmarshal(raw, &listed); err != nil {
+		t.Fatal(err)
+	}
+	if listed.Total != 1 || len(listed.Assets) != 1 || listed.Assets[0].Password != "" {
+		t.Fatalf("list result wrong: %+v", listed)
+	}
+	if code, raw = doAPI(t, s, "GET", "/api/assets?project_id="+proj.ID+"&status=符合", nil); code != http.StatusOK || !strings.Contains(string(raw), `"total":0`) {
+		t.Fatalf("filter status 符合 should be empty: %s", raw)
+	}
+
+	// GET one.
+	if code, raw = doAPI(t, s, "GET", "/api/assets/"+id, nil); code != http.StatusOK || strings.Contains(string(raw), "ApiSecretPwd!") {
+		t.Fatalf("get asset wrong: code=%d body=%s", code, raw)
+	}
+
+	// Update: masked password preserves existing secret, fields update.
+	code, raw = doAPI(t, s, "PUT", "/api/assets/"+id, map[string]any{
+		"name":     "web-api-01-renamed",
+		"password": "••••••••",
+		"enabled":  true,
+	})
+	if code != http.StatusOK {
+		t.Fatalf("update code = %d body=%s", code, raw)
+	}
+	stored, _ = st.GetAsset(id)
+	if stored.Password != "ApiSecretPwd!" || stored.Name != "web-api-01-renamed" {
+		t.Fatalf("update lost secret or name: %+v", stored)
+	}
+	if strings.Contains(string(raw), "ApiSecretPwd!") {
+		t.Fatalf("update response leaked password")
+	}
+
+	// Check catalog.
+	code, raw = doAPI(t, s, "GET", "/api/assets/check-catalog?os=linux", nil)
+	if code != http.StatusOK {
+		t.Fatalf("catalog code = %d", code)
+	}
+	var cat struct {
+		Checks []model.CheckDefinition `json:"checks"`
+		Total  int                     `json:"total"`
+	}
+	if err := json.Unmarshal(raw, &cat); err != nil {
+		t.Fatal(err)
+	}
+	if cat.Total < 10 || len(cat.Checks) != cat.Total {
+		t.Fatalf("catalog result wrong: total=%d", cat.Total)
+	}
+
+	// Test connection (closed port -> ok=false, HTTP 200).
+	code, raw = doAPI(t, s, "POST", "/api/assets/"+id+"/test", map[string]any{})
+	if code != http.StatusOK {
+		t.Fatalf("test connection code = %d body=%s", code, raw)
+	}
+	var testResp struct {
+		OK        bool   `json:"ok"`
+		Message   string `json:"message"`
+		LatencyMs int64  `json:"latency_ms"`
+		Error     string `json:"error"`
+	}
+	if err := json.Unmarshal(raw, &testResp); err != nil {
+		t.Fatal(err)
+	}
+	if testResp.OK || testResp.Error == "" || strings.Contains(string(raw), "ApiSecretPwd!") {
+		t.Fatalf("test connection result wrong: %+v raw=%s", testResp, raw)
+	}
+
+	// Delete.
+	if code, raw = doAPI(t, s, "DELETE", "/api/assets/"+id, nil); code != http.StatusOK || !strings.Contains(string(raw), `"ok":true`) {
+		t.Fatalf("delete failed: code=%d body=%s", code, raw)
+	}
+	if code, _ = doAPI(t, s, "GET", "/api/assets/"+id, nil); code != http.StatusNotFound {
+		t.Fatalf("get deleted asset code = %d", code)
+	}
+}
+
+func TestAssetsAPIAssessAndGraph(t *testing.T) {
+	s, st := newTestAPIServer(t)
+	proj := &model.Project{ID: "proj-assess-api", Name: "远程核查项目"}
+	if err := st.SaveProject(proj); err != nil {
+		t.Fatal(err)
+	}
+	port := closedTCPPort(t)
+	code, raw := doAPI(t, s, "POST", "/api/assets", map[string]any{
+		"project_id": proj.ID, "name": "host-01", "host": "127.0.0.1", "port": port, "username": "root", "password": "AssessSecret!",
+	})
+	if code != http.StatusOK {
+		t.Fatalf("create asset failed: %s", raw)
+	}
+	var created struct {
+		Asset model.Asset `json:"asset"`
+	}
+	if err := json.Unmarshal(raw, &created); err != nil {
+		t.Fatal(err)
+	}
+
+	// Assess validation.
+	if code, _ := doAPI(t, s, "POST", "/api/assets/assess", map[string]any{"project_id": ""}); code != http.StatusBadRequest {
+		t.Fatalf("assess empty project code = %d", code)
+	}
+	if code, _ := doAPI(t, s, "POST", "/api/assets/assess", map[string]any{"project_id": proj.ID, "asset_ids": []string{"missing"}}); code != http.StatusBadRequest {
+		t.Fatalf("assess missing asset code = %d", code)
+	}
+
+	code, raw = doAPI(t, s, "POST", "/api/assets/assess", map[string]any{
+		"project_id": proj.ID,
+		"asset_ids":  []string{created.Asset.ID},
+		"check_ids":  []string{"linux_host_info"},
+		"trigger":    "api",
+	})
+	if code != http.StatusOK {
+		t.Fatalf("assess start code = %d body=%s", code, raw)
+	}
+	if strings.Contains(string(raw), "AssessSecret!") {
+		t.Fatalf("assess response leaked secret")
+	}
+	var start struct {
+		JobID         string `json:"job_id"`
+		Running       bool   `json:"running"`
+		TotalAssets   int    `json:"total_assets"`
+		MaskSensitive bool   `json:"mask_sensitive"`
+	}
+	if err := json.Unmarshal(raw, &start); err != nil {
+		t.Fatal(err)
+	}
+	if start.JobID == "" || !start.Running || start.TotalAssets != 1 || !start.MaskSensitive {
+		t.Fatalf("assess start response wrong: %+v", start)
+	}
+
+	// Poll status until finished.
+	deadline := time.Now().Add(6 * time.Second)
+	var status struct {
+		model.AssessmentProgress
+		AssetCount     int            `json:"asset_count"`
+		AssetsByStatus map[string]int `json:"assets_by_status"`
+	}
+	for time.Now().Before(deadline) {
+		code, raw = doAPI(t, s, "GET", "/api/assets/assess/status?project_id="+proj.ID, nil)
+		if code != http.StatusOK {
+			t.Fatalf("status code = %d body=%s", code, raw)
+		}
+		status = struct {
+			model.AssessmentProgress
+			AssetCount     int            `json:"asset_count"`
+			AssetsByStatus map[string]int `json:"assets_by_status"`
+		}{}
+		if err := json.Unmarshal(raw, &status); err != nil {
+			t.Fatal(err)
+		}
+		if !status.Running {
+			break
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	if status.Running || status.Percent != 100 || status.JobID != start.JobID {
+		t.Fatalf("final status wrong: %+v", status)
+	}
+	if status.AssetCount != 1 || status.AssetsByStatus["测评异常"] != 1 {
+		t.Fatalf("status assets summary wrong: %+v", status)
+	}
+	if strings.Contains(string(raw), "AssessSecret!") {
+		t.Fatalf("status response leaked secret")
+	}
+
+	// Runs list + get.
+	code, raw = doAPI(t, s, "GET", "/api/assets/runs?project_id="+proj.ID+"&asset_id="+created.Asset.ID+"&limit=5", nil)
+	if code != http.StatusOK {
+		t.Fatalf("runs code = %d", code)
+	}
+	var runsResp struct {
+		Runs  []model.AssetCheckRun `json:"runs"`
+		Total int                   `json:"total"`
+	}
+	if err := json.Unmarshal(raw, &runsResp); err != nil {
+		t.Fatal(err)
+	}
+	if runsResp.Total != 1 || len(runsResp.Runs) != 1 || runsResp.Runs[0].Status != "failed" {
+		t.Fatalf("runs response wrong: %+v", runsResp)
+	}
+	runID := runsResp.Runs[0].ID
+	code, raw = doAPI(t, s, "GET", "/api/assets/runs/"+runID, nil)
+	if code != http.StatusOK || !strings.Contains(string(raw), `"run"`) {
+		t.Fatalf("get run wrong: code=%d body=%s", code, raw)
+	}
+	if code, _ = doAPI(t, s, "GET", "/api/assets/runs/missing", nil); code != http.StatusNotFound {
+		t.Fatalf("missing run code = %d", code)
+	}
+
+	// Graph: asset mode.
+	code, raw = doAPI(t, s, "GET", "/api/graph?project_id="+proj.ID+"&mode=asset&asset_id="+created.Asset.ID, nil)
+	if code != http.StatusOK {
+		t.Fatalf("graph code = %d body=%s", code, raw)
+	}
+	var graph model.GraphResponse
+	if err := json.Unmarshal(raw, &graph); err != nil {
+		t.Fatal(err)
+	}
+	if graph.Mode != "asset" || graph.ProjectID != proj.ID || len(graph.Nodes) < 3 {
+		t.Fatalf("graph response wrong: %+v", graph)
+	}
+	if strings.Contains(string(raw), "AssessSecret!") {
+		t.Fatalf("graph leaked secret")
+	}
+	// Graph: indicator mode without standard -> hint, 200.
+	code, raw = doAPI(t, s, "GET", "/api/graph?project_id="+proj.ID+"&mode=indicator", nil)
+	if code != http.StatusOK {
+		t.Fatalf("indicator graph code = %d body=%s", code, raw)
+	}
+	if !strings.Contains(string(raw), "尚未绑定") {
+		t.Fatalf("indicator graph hint missing: %s", raw)
+	}
+	if code, _ = doAPI(t, s, "GET", "/api/graph?project_id=missing", nil); code != http.StatusNotFound {
+		t.Fatalf("graph missing project code = %d", code)
+	}
+
+	// Project summary includes asset counts.
+	code, raw = doAPI(t, s, "GET", "/api/projects/"+proj.ID, nil)
+	if code != http.StatusOK {
+		t.Fatalf("get project code = %d body=%s", code, raw)
+	}
+	if !strings.Contains(string(raw), `"asset_count":1`) || !strings.Contains(string(raw), "测评异常") {
+		t.Fatalf("project summary missing asset info: %s", raw)
+	}
+}

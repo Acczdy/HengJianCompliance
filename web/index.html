@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>衡鉴合规测评 · 合规测评智能体</title>
+  <link rel="icon" type="image/svg+xml" href="/logo.svg" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-mark">
+          <img src="/logo.svg" alt="衡鉴合规测评" />
+        </div>
+        <div class="brand-text">
+          <strong>衡鉴</strong>
+          <span>合规测评 · HENGJIAN COMPLIANCE</span>
+        </div>
+      </div>
+
+      <nav class="nav" id="nav">
+        <div class="nav-group-label">总览</div>
+        <a href="#/dashboard" data-route="dashboard">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+          <span>工作台</span>
+        </a>
+        <div class="nav-group-label">测评工作台</div>
+        <a href="#/chat" data-route="chat" data-perm="chat">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a4 4 0 0 1-4 4H8l-5 3V7a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4z"/><path d="M8 9h8M8 13h5"/></svg>
+          <span>AI 助手</span>
+        </a>
+        <a href="#/projects" data-route="projects" data-perm="projects">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M8 12h8M8 16h5"/></svg>
+          <span>项目</span>
+        </a>
+        <a href="#/assets" data-route="assets" data-perm="assets">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01M11 7.5h6M11 16.5h6"/></svg>
+          <span>资产核查</span>
+        </a>
+        <a href="#/standards" data-route="standards" data-perm="standards,standards_manage">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/><path d="M8 7h8M8 11h6"/></svg>
+          <span>标准库</span>
+        </a>
+        <a href="#/evidence" data-route="evidence" data-perm="evidence">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M3 11h18"/></svg>
+          <span>材料库</span>
+        </a>
+        <a href="#/assess" data-route="assess" data-perm="assess">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4.5V3h6v1.5M8.5 11l2 2 4-4M8.5 16h7"/></svg>
+          <span>测评记录</span>
+        </a>
+        <a href="#/reports" data-route="reports" data-perm="reports,templates_manage">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M8 13h8M8 17h5"/></svg>
+          <span>报告</span>
+        </a>
+        <div class="nav-group-label">智能能力</div>
+        <a href="#/agents" data-route="agents" data-perm="agents,agents_manage">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="7" width="16" height="12" rx="3"/><path d="M12 3v4M9 12.5h.01M15 12.5h.01M9 16h6"/></svg>
+          <span>智能体</span>
+        </a>
+        <a href="#/skills" data-route="skills" data-perm="skills,skills_manage">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l2.2 4.6L19 9l-3.5 3.4.8 4.9L12 15l-4.3 2.3.8-4.9L5 9l4.8-1.4z"/><path d="M5 20h14"/></svg>
+          <span>技能</span>
+        </a>
+        <a href="#/mcp" data-route="mcp" data-perm="mcp">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 7V3M15 7V3M7 7h10v5a5 5 0 0 1-10 0z"/><path d="M12 17v4"/></svg>
+          <span>MCP 服务</span>
+        </a>
+        <div class="nav-group-label" data-perm="model_config,sensitive,audit,mcp">系统</div>
+        <a href="#/users" data-route="users" data-admin-only>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+          <span>用户管理</span>
+        </a>
+        <a href="#/settings" data-route="settings" data-perm="model_config,sensitive,audit">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>
+          <span>系统设置</span>
+        </a>
+      </nav>
+
+      <div class="sidebar-foot">
+        <div class="status-card" id="sidebar-status">
+          <div class="status-line"><span class="dot" id="status-dot"></span><span id="status-provider">加载中…</span></div>
+          <div class="status-sub" id="status-model">—</div>
+          <div class="status-meta" id="status-stats">标准 0 · 材料 0 · 记录 0</div>
+        </div>
+        <div class="sidebar-user" id="sidebar-user">
+          <button class="sidebar-user-trigger" id="auth-user-toggle" type="button" aria-haspopup="menu" aria-expanded="false">
+            <span class="user-avatar" id="auth-avatar" aria-hidden="true"></span>
+            <span class="sidebar-user-info">
+              <span id="auth-username"></span>
+              <span class="user-role" id="auth-role"></span>
+            </span>
+            <svg class="user-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+          </button>
+          <div class="sidebar-user-menu hidden" id="auth-user-menu" role="menu" aria-label="账号操作">
+            <button class="user-menu-item" id="auth-password-btn" type="button" role="menuitem">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/><path d="M12 15v2"/></svg>
+              <span>修改密码</span>
+            </button>
+            <button class="user-menu-item danger" id="auth-logout" type="button" role="menuitem">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg>
+              <span>退出登录</span>
+            </button>
+          </div>
+        </div>
+        <div class="sidebar-version">衡鉴合规测评 · v1.2.3</div>
+      </div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button class="icon-btn only-mobile" id="menu-toggle" aria-label="菜单">☰</button>
+          <h1 id="page-title">仪表盘</h1>
+          <span class="topbar-sub" id="page-subtitle"></span>
+        </div>
+        <div class="topbar-right">
+          <span class="top-pill" id="top-model">未配置模型</span>
+          <a class="btn btn-ghost btn-sm" href="#/settings" data-perm="model_config,sensitive,audit">配置</a>
+        </div>
+      </header>
+      <div id="view" class="view"></div>
+    </main>
+  </div>
+
+  <div id="toast-root" class="toast-root"></div>
+  <div id="modal-root" class="modal-root hidden"></div>
+
+  <script src="js/core.js"></script>
+  <script src="js/chat.js"></script>
+  <script src="js/standards.js"></script>
+  <script src="js/evidence.js"></script>
+  <script src="js/projects.js"></script>
+  <script src="js/assess.js"></script>
+  <script src="js/reports.js"></script>
+  <script src="js/templates.js"></script>
+  <script src="js/skills.js"></script>
+  <script src="js/mcp.js"></script>
+  <script src="js/settings.js"></script>
+  <script src="js/users.js"></script>
+  <script src="js/assets.js"></script>
+  <script src="js/graph.js"></script>
+  <script src="js/dashboard.js"></script>
+  <script src="js/workspace.js"></script>
+  <script src="js/agents.js"></script>
+  <script src="js/login-visual.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
