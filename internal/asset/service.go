@@ -264,6 +264,7 @@ func (s *Service) ListLedger(projectID string) ([]model.AssetLedgerItem, error) 
 		item.Errors = run.Errors
 		item.Progress = progressPercent(run.Completed, run.Total)
 		item.CurrentCheck = run.CurrentCheckTitle
+		item.LastError = run.Error
 		item.RiskCounts = riskCountsFromRun(run)
 		switch {
 		case run.Status == "running":
@@ -943,7 +944,7 @@ func (s *Service) StartProjectAssessment(projectID string, assetIDs, checkIDs []
 		}
 	}
 	if len(selected) == 0 {
-		return "", errors.New("项目下没有可测评的资产，请先在资产台账中添加并启用服务器资产")
+		return "", errors.New("项目下没有可测评的资产，请先在资产核查中添加并启用服务器资产")
 	}
 	totalChecks := 0
 	for _, a := range selected {

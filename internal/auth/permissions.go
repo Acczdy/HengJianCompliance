@@ -40,7 +40,7 @@ var PermissionGroups = []PermissionGroup{
 		Items: []PermissionItem{
 			{Key: PermChat, Label: "智能对话"},
 			{Key: PermProjects, Label: "项目管理"},
-			{Key: PermAssets, Label: "资产台账与远程核查"},
+			{Key: PermAssets, Label: "资产核查与远程核查"},
 			{Key: PermStandards, Label: "标准库（查看与使用）"},
 			{Key: PermStandardsManage, Label: "标准库管理（上传/解析/编辑/删除）"},
 			{Key: PermEvidence, Label: "材料库"},

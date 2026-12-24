@@ -51,7 +51,7 @@ func (m *Manager) assetView(a model.Asset, policy sensitive.Policy) gateway.Asse
 func (m *Manager) toolListAssets(defaultProjectID, owner string) tool.CoreTool {
 	return tool.Build(tool.Spec{
 		Name:        "list_assets",
-		Description: "列出项目资产台账中的服务器资产及其测评结果状态（未测评/测评中/符合/部分符合/不符合/测评异常）、最近一次远程核查统计与当前进度。当用户要求查看服务器资产、了解哪些主机尚未测评、或准备对服务器做远程核查时使用。返回的 host/username 为本地脱敏网关别名（如 host-xxx、user-xxx），credential_ref 为凭据引用（如 cred-xxx），用于后续调用 run_asset_assessment；绝不会返回真实主机地址、用户名、密码、私钥或口令。",
+		Description: "列出项目资产中的服务器资产及其测评结果状态（未测评/测评中/符合/部分符合/不符合/测评异常）、上次失败原因（last_error）、最近一次远程核查统计与当前进度。当用户要求查看服务器资产、了解哪些主机尚未测评、或准备对服务器做远程核查时使用。返回的 host/username 为本地脱敏网关别名（如 host-xxx、user-xxx），credential_ref 为凭据引用（如 cred-xxx），用于后续调用 run_asset_assessment；绝不会返回真实主机地址、用户名、密码、私钥或口令。",
 		Schema: map[string]any{
 			"type": "object",
 			"properties": map[string]any{
@@ -78,7 +78,7 @@ func (m *Manager) toolListAssets(defaultProjectID, owner string) tool.CoreTool {
 			}
 			items, err := m.assetSvc.ListLedger(projectID)
 			if err != nil {
-				return tool.Errorf("读取资产台账失败: " + err.Error()), nil
+				return tool.Errorf("读取资产清单失败: " + err.Error()), nil
 			}
 			type assetOut struct {
 				AssetID          string         `json:"asset_id"`
@@ -97,6 +97,7 @@ func (m *Manager) toolListAssets(defaultProjectID, owner string) tool.CoreTool {
 				CurrentCheck     string         `json:"current_check,omitempty"`
 				LastRunID        string         `json:"last_run_id,omitempty"`
 				LastCheckedAt    *time.Time     `json:"last_checked_at,omitempty"`
+				LastError        string         `json:"last_error,omitempty"`
 				OS               string         `json:"os"`
 				Port             int            `json:"port"`
 				AssetType        string         `json:"asset_type,omitempty"`
@@ -143,6 +144,7 @@ func (m *Manager) toolListAssets(defaultProjectID, owner string) tool.CoreTool {
 					CurrentCheck:     it.CurrentCheck,
 					LastRunID:        it.LastRunID,
 					LastCheckedAt:    it.LastCheckedAt,
+					LastError:        it.LastError,
 					OS:               it.OS,
 					Port:             port,
 					AssetType:        it.AssetType,
@@ -220,7 +222,7 @@ func checkResultStatusText(status string) string {
 func (m *Manager) toolRunAssetAssessment(defaultProjectID, owner string) tool.CoreTool {
 	return tool.Build(tool.Spec{
 		Name:        "run_asset_assessment",
-		Description: "对资产台账中已配置凭据的一台服务器执行一次同步的 SSH 只读核查（内置白名单检查项，不执行任意命令），返回综合结论（符合/部分符合/不符合/测评异常）、各检查项状态与摘要，并自动将脱敏后的核查结果作为证据材料（source=remote_check）入库并关联到项目材料。asset_id 可传资产 ID，也可传 list_assets 返回的网关别名（host-xxx / user-xxx / cred-xxx），服务端会在本地解析为真实资产。适用于用户要求“直接核查服务器/远程测评某台主机/检查 SSH、口令策略、防火墙、审计日志”等场景。核查完成后可继续调用 generate_standard_records 基于项目材料（含本次远程证据）生成测评记录，再生成整体报告。凭据只在服务端使用，不会返回，也不要在对话中向用户索要密码或私钥。",
+		Description: "对资产台账中已配置凭据的一台服务器执行一次同步的 SSH 只读核查（内置白名单检查项，不执行任意命令），Windows 资产通过 OpenSSH/PowerShell 执行，必须使用 SSH 端口（默认 22，不是 RDP 3389）。返回综合结论（符合/部分符合/不符合/测评异常）、各检查项状态与摘要，并自动将脱敏后的核查结果作为证据材料（source=remote_check）入库并关联到项目材料。asset_id 可传资产 ID，也可传 list_assets 返回的网关别名（host-xxx / user-xxx / cred-xxx），服务端会在本地解析为真实资产。适用于用户要求“直接核查服务器/远程测评某台主机/检查 SSH、口令策略、防火墙、审计日志”等场景。核查完成后可继续调用 generate_standard_records 基于项目材料（含本次远程证据）生成测评记录，再生成整体报告。凭据只在服务端使用，不会返回，也不要在对话中向用户索要密码或私钥。",
 		Schema: map[string]any{
 			"type": "object",
 			"properties": map[string]any{
@@ -331,7 +333,7 @@ func (m *Manager) toolRunAssetAssessment(defaultProjectID, owner string) tool.Co
 			}
 			message := "远程只读核查完成，结果已保存并自动作为证据材料（source=remote_check）入库；可基于项目材料调用 generate_standard_records 生成/补齐测评记录。"
 			if run.Status == "failed" {
-				message = "远程核查未能完成（连接或认证失败），已记录为测评异常；请检查资产台账中的地址、端口与凭据配置。"
+				message = "远程核查未能完成（连接或认证失败），已记录为测评异常；请检查资产核查中的地址、端口与凭据配置。Windows 资产需启用 OpenSSH Server，并使用 SSH 端口（默认 22，不是 RDP 3389）。"
 			}
 			if run.Status == "canceled" {
 				message = "远程核查已被用户停止，已取消本次任务；可稍后重新发起核查。"

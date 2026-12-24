@@ -254,7 +254,7 @@ func TestRunAssetAssessmentConnectionFailure(t *testing.T) {
 		t.Fatalf("run not persisted: %+v err=%v", persisted, err)
 	}
 	items, _ := svc.ListLedger(p.ID)
-	if len(items) != 1 || items[0].AssessmentStatus != "测评异常" {
+	if len(items) != 1 || items[0].AssessmentStatus != "测评异常" || items[0].LastError == "" {
 		t.Fatalf("ledger after failed run: %+v", items)
 	}
 	runs, err := svc.ListRuns(p.ID, a.ID, 10)
@@ -801,14 +801,9 @@ func TestBuildStandardGraph(t *testing.T) {
 	}
 }
 
-func TestSSHPortHintForWindowsRDP(t *testing.T) {
-	if hint := sshPortHint(model.Asset{OS: "windows"}, 3389); !strings.Contains(hint, "OpenSSH") {
-		t.Errorf("windows 3389 hint = %q", hint)
-	}
-	if hint := sshPortHint(model.Asset{OS: "windows"}, 22); hint != "" {
-		t.Errorf("windows 22 unexpected hint = %q", hint)
-	}
-	if hint := sshPortHint(model.Asset{OS: "linux"}, 3389); hint != "" {
-		t.Errorf("linux 3389 unexpected hint = %q", hint)
+func TestWindowsRDPPortRejected(t *testing.T) {
+	_, err := dialAsset(context.Background(), model.Asset{Host: "127.0.0.1", Port: 3389, OS: "windows", Username: "admin", Password: "secret"})
+	if err == nil || !strings.Contains(err.Error(), "OpenSSH") || !strings.Contains(err.Error(), "3389") {
+		t.Fatalf("windows 3389 dial error = %v", err)
 	}
 }

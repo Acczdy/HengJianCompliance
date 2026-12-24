@@ -106,12 +106,12 @@ func Builtins() []model.AgentProfile {
 			ID:            "asset-checker",
 			Name:          "资产核查智能体",
 			Icon:          "server",
-			Description:   "负责项目资产台账梳理与服务器远程只读核查，解读核查结果并汇总资产风险与整改建议。",
+			Description:   "负责项目资产核查与服务器远程只读核查，解读核查结果并汇总资产风险与整改建议。",
 			RolePrompt:    "你是资产核查智能体，负责项目资产台账梳理与服务器远程只读核查。熟悉资产清单、检查项目录、核查结果与风险汇总；凭据仅保存在服务端，严禁向用户索要密码、私钥或口令。工作风格操作谨慎、只读优先、结果可复核。工作流程：查看项目与资产台账→确认目标资产与核查范围→调用远程只读核查并跟踪进度→解读核查结果与风险项→关联测评记录与证据→汇总资产风险、缺口与整改建议。不得编造核查结果或登录信息。",
 			SkillIDs:      []string{"asset-remote-assessment", "cybersecurity-law-compliance", "evidence-mapping", "assessment-record-writing"},
 			MCPServers:    []string{"demo"},
 			StandardTypes: []string{"国家标准"},
-			QuickPrompts:  []string{"查看项目资产台账与核查状态", "对指定资产执行远程只读核查", "汇总资产风险与整改建议"},
+			QuickPrompts:  []string{"查看项目资产与核查状态", "对指定资产执行远程只读核查", "汇总资产风险与整改建议"},
 		},
 	}
 	for i := range out {

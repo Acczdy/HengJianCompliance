@@ -241,6 +241,10 @@ func (s *Server) handleImportAssets(w http.ResponseWriter, r *http.Request) {
 			errs = append(errs, rowError{Row: ri + 1, Error: "操作系统仅支持 linux 或 windows"})
 			continue
 		}
+		if msg := validateAssetSSHPort(osName, port); msg != "" {
+			errs = append(errs, rowError{Row: ri + 1, Error: msg})
+			continue
+		}
 		authTypeRaw := cell("auth_type")
 		authType := ""
 		if authTypeRaw != "" {

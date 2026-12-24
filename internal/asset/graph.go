@@ -128,7 +128,7 @@ func (s *Service) buildAssetGraph(project *model.Project, assetID string, resp *
 	})
 
 	if len(items) == 0 {
-		prog.Label = "暂无服务器资产，请先在资产台账中添加资产后再开展远程核查"
+		prog.Label = "暂无服务器资产，请先在资产核查中添加资产后再开展远程核查"
 		resp.Progress = prog
 		return resp, nil
 	}

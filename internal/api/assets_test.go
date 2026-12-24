@@ -78,6 +78,9 @@ func TestAssetsAPICRUDListAndTest(t *testing.T) {
 	if code, _ := doAPI(t, s, "POST", "/api/assets", map[string]any{"project_id": proj.ID, "name": "x", "host": ""}); code != http.StatusBadRequest {
 		t.Fatalf("empty host code = %d", code)
 	}
+	if code, raw := doAPI(t, s, "POST", "/api/assets", map[string]any{"project_id": proj.ID, "name": "win-rdp", "host": "192.168.1.5", "port": 3389, "os": "windows"}); code != http.StatusBadRequest || !strings.Contains(string(raw), "OpenSSH") {
+		t.Fatalf("windows 3389 should be rejected: code=%d body=%s", code, raw)
+	}
 
 	code, raw := doAPI(t, s, "POST", "/api/assets", map[string]any{
 		"project_id":  proj.ID,

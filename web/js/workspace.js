@@ -228,10 +228,11 @@
         <td><input type="checkbox" class="ws-asset-check" data-id="${esc(a.id)}" ${checked ? 'checked' : ''} aria-label="选择 ${esc(a.name || a.host)}" /></td>
         <td><div class="cell-title">${esc(a.name || '未命名资产')}</div><div class="cell-sub">${esc(a.os || 'linux')} · ${esc(a.asset_type || '服务器')}</div></td>
         <td><div class="mono">${esc((a.username ? a.username + '@' : '') + (a.host || '—') + (a.port ? ':' + a.port : ''))}</div>${a.description ? `<div class="cell-sub clamp">${esc(a.description)}</div>` : ''}</td>
-        <td>${assetStatusBadge(a)}${running && a.progress ? `<div class="hint">${esc(a.progress)}% · ${esc(a.current_check || '核查中')}</div>` : ''}</td>
+        <td>${assetStatusBadge(a)}${running && a.progress ? `<div class="hint">${esc(a.progress)}% · ${esc(a.current_check || '核查中')}</div>` : ''}${a.last_error && a.assessment_status === '测评异常' ? `<div class="cell-sub clamp" title="${esc(a.last_error)}">${esc(a.last_error)}</div>` : ''}</td>
         <td><div class="table-actions">
           <button class="btn btn-primary btn-sm" type="button" data-ws-asset="assess" data-id="${esc(a.id)}" ${running ? 'disabled' : ''}>${running ? '<span class="spinner"></span>核查中' : '开始核查'}</button>
           <button class="btn btn-ghost btn-sm" type="button" data-ws-asset="test" data-id="${esc(a.id)}" data-perm="assets">连通性测试</button>
+          <button class="btn btn-ghost btn-sm" type="button" data-ws-asset="edit" data-id="${esc(a.id)}" data-perm="assets">编辑</button>
         </div></td>
       </tr>`;
     }).join('') : '';
@@ -257,12 +258,12 @@
           <span class="hint" id="ws-asset-sel-hint">${WS.selectedAssets.size ? `已选 ${WS.selectedAssets.size} 台` : '可勾选多台批量核查'}</span>
         </div>
         <div class="flex gap-8 wrap">
-          <a class="btn btn-ghost btn-sm" href="#/assets" data-perm="assets">资产台账管理</a>
+          <a class="btn btn-ghost btn-sm" href="#/assets" data-perm="assets">资产管理</a>
           <button class="btn btn-sm btn-primary" id="ws-asset-assess-selected" type="button" ${WS.selectedAssets.size ? '' : 'disabled'}>核查所选${WS.selectedAssets.size ? `（${WS.selectedAssets.size}）` : ''}</button>
         </div>
       </div>
       <div class="table-wrap ws-asset-table-wrap"><table class="ws-asset-table">
-        <thead><tr><th style="width:32px"></th><th>资产</th><th>连接信息</th><th>核查状态</th><th style="width:190px">操作</th></tr></thead>
+        <thead><tr><th style="width:32px"></th><th>资产</th><th>连接信息</th><th>核查状态</th><th style="width:230px">操作</th></tr></thead>
         <tbody>${rows}</tbody>
       </table></div>` : `<div class="ws-empty">
         <strong>还没有服务器资产</strong>
@@ -577,6 +578,7 @@
       btn.onclick = () => {
         if (btn.dataset.wsAsset === 'test') testAssetConnection(id, btn);
         else if (btn.dataset.wsAsset === 'assess') startAssetAssessment([id]);
+        else if (btn.dataset.wsAsset === 'edit' && typeof App.openAssetEditor === 'function') App.openAssetEditor(asset, () => loadWorkspace(false));
       };
     });
 
@@ -705,7 +707,7 @@
         <div class="form-grid">
           <div class="field"><label>资产名称 <span class="req">*</span></label><input id="ws-a-name" type="text" placeholder="例如：核心业务服务器-01" /></div>
           <div class="field"><label>主机地址 / IP <span class="req">*</span></label><input id="ws-a-host" type="text" placeholder="例如：192.168.1.10" /></div>
-          <div class="field"><label>SSH 端口（OpenSSH）</label><input id="ws-a-port" type="number" min="1" max="65535" value="22" /><div class="hint">Windows 需启用 OpenSSH Server，默认 22；不是 RDP 3389</div></div>
+          <div class="field"><label>SSH 端口（OpenSSH）</label><input id="ws-a-port" type="number" min="1" max="65535" value="22" /><div class="hint" id="ws-a-port-hint">Windows 需启用 OpenSSH Server，默认 22；不是 RDP 3389</div></div>
           <div class="field"><label>操作系统</label><select id="ws-a-os"><option value="linux">Linux</option><option value="windows">Windows</option></select></div>
           <div class="field"><label>登录用户名</label><input id="ws-a-user" type="text" placeholder="例如：root / auditor" /></div>
           <div class="field"><label>认证方式</label><select id="ws-a-auth"><option value="password">密码认证</option><option value="key">私钥认证</option></select></div>
@@ -716,6 +718,19 @@
         </div>`,
       footer: `<button class="btn" id="ws-a-cancel" type="button">取消</button><button class="btn btn-primary" id="ws-a-save" type="button">保存资产</button>`,
       onMount(root) {
+        const portInput = $('#ws-a-port', root);
+        const osSel = $('#ws-a-os', root);
+        const portHint = $('#ws-a-port-hint', root);
+        const syncPortHint = () => {
+          const bad = !!osSel && osSel.value === 'windows' && Number(portInput && portInput.value) === 3389;
+          if (portHint) {
+            portHint.textContent = bad ? '3389 是 RDP 端口，不能用于 Windows 核查；请填写 OpenSSH SSH 端口（默认 22）' : 'Windows 需启用 OpenSSH Server，默认 22；不是 RDP 3389';
+            portHint.classList.toggle('asset-error', bad);
+          }
+        };
+        if (portInput) portInput.oninput = syncPortHint;
+        if (osSel) osSel.onchange = syncPortHint;
+        syncPortHint();
         const authSel = $('#ws-a-auth', root);
         const toggleAuth = () => {
           const isPwd = authSel.value !== 'key';
@@ -741,6 +756,7 @@
           if (authSel.value === 'key' && $('#ws-a-pass', root).value) body.passphrase = $('#ws-a-pass', root).value;
           if (!body.name) { toast('请填写资产名称', 'error'); return; }
           if (!body.host) { toast('请填写主机地址 / IP', 'error'); return; }
+          if (body.os === 'windows' && body.port === 3389) { toast('Windows 远程核查使用 SSH，请启用 OpenSSH Server 并填写 SSH 端口（默认 22），不能使用 RDP 端口 3389', 'error', 6500); return; }
           const btn = $('#ws-a-save', root);
           btn.disabled = true; btn.innerHTML = '<span class="spinner"></span>保存中…';
           try {

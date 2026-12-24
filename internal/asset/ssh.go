@@ -47,6 +47,9 @@ func dialAsset(ctx context.Context, a model.Asset) (*ssh.Client, error) {
 	if port > 65535 {
 		return nil, fmt.Errorf("资产端口无效：%d", port)
 	}
+	if normalizeOS(a.OS) == "windows" && port == 3389 {
+		return nil, fmt.Errorf("Windows 远程核查使用 SSH，不能使用 RDP 端口 3389；请在 Windows 上启用 OpenSSH Server，并将 SSH 端口改为 22（或实际 SSH 端口）")
+	}
 	user := strings.TrimSpace(a.Username)
 	if user == "" {
 		return nil, fmt.Errorf("资产未配置登录用户名")
@@ -87,7 +90,7 @@ func dialAsset(ctx context.Context, a model.Asset) (*ssh.Client, error) {
 		if ctx.Err() != nil {
 			return nil, ctx.Err()
 		}
-		return nil, fmt.Errorf("无法连接 %s：%s%s", addr, safeErr(err), sshPortHint(a, port))
+		return nil, fmt.Errorf("无法连接 %s：%s", addr, safeErr(err))
 	}
 	deadline := time.Now().Add(connectTimeout)
 	if d, ok := ctx.Deadline(); ok && d.Before(deadline) {
@@ -109,17 +112,10 @@ func dialAsset(ctx context.Context, a model.Asset) (*ssh.Client, error) {
 		if ctx.Err() != nil {
 			return nil, ctx.Err()
 		}
-		return nil, fmt.Errorf("SSH 认证或握手失败（%s）：%s%s", addr, safeErr(err), sshPortHint(a, port))
+		return nil, fmt.Errorf("SSH 认证或握手失败（%s）：%s", addr, safeErr(err))
 	}
 	_ = conn.SetDeadline(time.Time{})
 	return ssh.NewClient(sshConn, chans, reqs), nil
-}
-
-func sshPortHint(a model.Asset, port int) string {
-	if normalizeOS(a.OS) == "windows" && port == 3389 {
-		return "（Windows 远程核查使用 SSH，请启用 OpenSSH Server 并填写 SSH 端口，默认 22，而不是 RDP 3389）"
-	}
-	return ""
 }
 
 // runSSHCommand executes one allowlisted command with a timeout and returns

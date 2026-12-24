@@ -290,7 +290,7 @@ func (m *Manager) buildSystemPrompt(meta *model.SessionMeta) string {
 	if meta.ProjectID != "" && m.assetSvc != nil {
 		if items, err := m.assetSvc.ListLedger(meta.ProjectID); err == nil {
 			if len(items) == 0 {
-				b.WriteString("- 项目资产台账：暂无服务器资产；可在“资产台账”页面添加需要远程核查的服务器（凭据仅在服务端保存，不会发送给模型）。\n")
+				b.WriteString("- 项目资产：暂无服务器资产；可在“资产核查”页面添加需要远程核查的服务器（凭据仅在服务端保存，不会发送给模型）。\n")
 			} else {
 				byStatus := map[string]int{}
 				for _, it := range items {
@@ -302,7 +302,7 @@ func (m *Manager) buildSystemPrompt(meta *model.SessionMeta) string {
 						parts = append(parts, fmt.Sprintf("%s %d 台", st, n))
 					}
 				}
-				fmt.Fprintf(&b, "- 项目资产台账：共 %d 台服务器资产", len(items))
+				fmt.Fprintf(&b, "- 项目资产：共 %d 台服务器资产", len(items))
 				if len(parts) > 0 {
 					b.WriteString("（" + strings.Join(parts, "，") + "）")
 				}
@@ -313,10 +313,14 @@ func (m *Manager) buildSystemPrompt(meta *model.SessionMeta) string {
 						names = append(names, fmt.Sprintf("等共 %d 台", len(items)))
 						break
 					}
-					names = append(names, fmt.Sprintf("%s（id=%s，状态：%s）", it.Name, it.ID, it.AssessmentStatus))
+					label := fmt.Sprintf("%s（id=%s，状态：%s", it.Name, it.ID, it.AssessmentStatus)
+					if it.LastError != "" && it.AssessmentStatus == "测评异常" {
+						label += "，上次失败：" + util.TruncateRunes(it.LastError, 120)
+					}
+					names = append(names, label+"）")
 				}
 				b.WriteString("  - 资产清单：" + strings.Join(names, "、") + "\n")
-				b.WriteString("  - 可使用 list_assets 查看资产台账、get_asset_check_catalog 查看只读检查项、run_asset_assessment 对指定资产执行远程只读核查、list_asset_runs/get_asset_run 查看历史结果。凭据仅在服务端资产台账配置，严禁在对话中向用户索要密码、私钥或口令。\n")
+				b.WriteString("  - 可使用 list_assets 查看资产清单与上次失败原因、get_asset_check_catalog 查看只读检查项、run_asset_assessment 对指定资产执行远程只读核查、list_asset_runs/get_asset_run 查看历史结果。凭据仅在服务端资产核查中配置，严禁在对话中向用户索要密码、私钥或口令。Windows 资产须启用 OpenSSH Server，使用 SSH 端口（默认 22，不是 RDP 3389）。\n")
 			}
 		}
 	}

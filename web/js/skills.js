@@ -1,5 +1,20 @@
 /* Skills page: SKILL.md packages */
 (function () {
+  function skillTitle(s) {
+    const m = String((s && s.instructions) || '').match(/^\s*#\s+(.+?)\s*$/m);
+    return (m && m[1]) || (s && s.name) || '未命名技能';
+  }
+
+  function skillBody(s) {
+    return String((s && s.instructions) || '').replace(/^\s*#\s+.+?\s*$/m, '').trim();
+  }
+
+  function sourceBadge(source) {
+    return source === 'builtin'
+      ? '<span class="badge badge-blue">内置</span>'
+      : '<span class="badge badge-purple">自定义</span>';
+  }
+
   async function loadSkills() {
     const data = await api('/api/skills');
     App.state.skills = data.skills || [];
@@ -10,24 +25,41 @@
     const el = document.getElementById('skills-grid');
     if (!el) return;
     const skills = App.state.skills || [];
+    const desc = document.getElementById('sk-page-desc');
+    if (desc) desc.textContent = skills.length ? `共 ${skills.length} 个技能 · AI 会按任务自动加载匹配技能` : 'AI 会按任务自动加载匹配技能';
     if (!skills.length) {
-      el.innerHTML = `<div class="card" style="grid-column:1/-1"><div class="empty"><h3>还没有技能</h3><p>技能是 SKILL.md 形式的工作流程说明，模型会在任务匹配时通过 Skill 工具按需加载。</p></div></div>`;
+      el.innerHTML = `<div class="card" style="grid-column:1/-1"><div class="empty"><h3>还没有技能</h3><p>新建技能后，AI 会在匹配任务时自动加载。</p></div></div>`;
       return;
     }
-    el.innerHTML = skills.map(s => `
-      <div class="card skill-card">
+    el.innerHTML = skills.map(s => {
+      const title = skillTitle(s);
+      const mark = Array.from(title)[0] || '技';
+      return `<article class="card skill-card">
         <div class="skill-card-head">
-          <div><div class="skill-name">${esc(s.name)}</div><div class="hint">${esc(s.dir || '')}</div></div>
-          <span class="badge ${s.source === 'builtin' ? 'badge-blue' : 'badge-purple'}">${s.source === 'builtin' ? '内置' : '自定义'}</span>
+          <div class="skill-card-title">
+            <span class="skill-mark">${esc(mark)}</span>
+            <div class="skill-title-wrap">
+              <div class="skill-name" title="${esc(title)}">${esc(title)}</div>
+              <div class="skill-slug">${esc(s.name || '')}</div>
+            </div>
+          </div>
+          ${sourceBadge(s.source)}
         </div>
         <div class="skill-desc">${esc(s.description || '')}</div>
-        <details class="skill-instr"><summary>查看技能指令（SKILL.md）</summary><div class="md" style="margin-top:6px">${renderMarkdown(s.instructions || '')}</div></details>
-        <div class="doc-actions">
+        <div class="skill-card-foot">
+          <button class="btn btn-sm" type="button" data-view="${esc(s.name)}">查看指令</button>
           <span class="spacer"></span>
-          ${App.hasPerm('skills_manage') ? `<button class="btn btn-ghost btn-sm" data-edit="${esc(s.name)}" data-perm="skills_manage">编辑</button>` : ''}
-          ${(s.source === 'builtin' || !App.hasPerm('skills_manage')) ? '' : `<button class="btn btn-ghost btn-sm danger-text" data-del="${esc(s.name)}" data-perm="skills_manage">删除</button>`}
+          ${App.hasPerm('skills_manage') ? `<button class="btn btn-ghost btn-sm" type="button" data-edit="${esc(s.name)}" data-perm="skills_manage">编辑</button>` : ''}
+          ${(s.source === 'builtin' || !App.hasPerm('skills_manage')) ? '' : `<button class="btn btn-ghost btn-sm danger-text" type="button" data-del="${esc(s.name)}" data-perm="skills_manage">删除</button>`}
         </div>
-      </div>`).join('');
+      </article>`;
+    }).join('');
+    el.querySelectorAll('[data-view]').forEach(btn => {
+      btn.onclick = () => {
+        const skill = (App.state.skills || []).find(x => x.name === btn.dataset.view);
+        if (skill) openSkillViewer(skill);
+      };
+    });
     el.querySelectorAll('[data-edit]').forEach(btn => {
       btn.onclick = () => {
         const skill = (App.state.skills || []).find(x => x.name === btn.dataset.edit);
@@ -46,6 +78,28 @@
           App.refreshStatus();
         } catch (err) { toast(err.message, 'error'); }
       };
+    });
+  }
+
+  function openSkillViewer(skill) {
+    const title = skillTitle(skill);
+    const canEdit = App.hasPerm('skills_manage');
+    openModal({
+      title: '技能指令',
+      wide: true,
+      html: `
+        <div class="skill-view-head">
+          <div class="skill-view-title">${esc(title)}</div>
+          <div class="skill-view-meta"><span class="mono">${esc(skill.name || '')}</span>${sourceBadge(skill.source)}</div>
+          ${skill.description ? `<div class="skill-view-desc">${esc(skill.description)}</div>` : ''}
+        </div>
+        <div class="md skill-view-md">${renderMarkdown(skillBody(skill))}</div>`,
+      footer: `${canEdit ? '<button class="btn" id="sk-view-edit" type="button">编辑</button>' : ''}<button class="btn btn-primary" id="sk-view-close" type="button">关闭</button>`,
+      onMount(root) {
+        $('#sk-view-close', root).onclick = () => closeModal();
+        const editBtn = $('#sk-view-edit', root);
+        if (editBtn) editBtn.onclick = () => { closeModal(); openSkillModal(skill); };
+      },
     });
   }
 
@@ -94,13 +148,12 @@
   App.pages.skills = async function (view) {
     view.innerHTML = `
       <div class="page-head">
-        <div><h2>技能</h2><p class="page-desc">SKILL.md 技能包，按需加载。</p></div>
+        <div><h2>技能</h2><p class="page-desc" id="sk-page-desc">AI 会按任务自动加载匹配技能</p></div>
         <div class="page-actions">
           <button class="btn" id="sk-reload" data-perm="skills_manage">重新加载</button>
           <button class="btn btn-primary" id="sk-add" data-perm="skills_manage">+ 新建技能</button>
         </div>
       </div>
-      <div class="notice" style="margin-bottom:14px">内置技能位于 <span class="code-inline">skills/</span> 目录，可在项目中直接编辑；自定义技能保存在数据目录的 <span class="code-inline">skills/</span> 下。修改技能会重置当前活跃会话（历史记录保留）。</div>
       <div class="card-grid" id="skills-grid"></div>`;
     $('#sk-add', view).onclick = () => openSkillModal(null);
     $('#sk-reload', view).onclick = async () => {

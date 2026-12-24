@@ -1066,7 +1066,7 @@
       ${output ? `<div class="graph-detail-section"><h4>输出详情</h4><pre class="graph-detail-pre">${esc(output)}</pre></div>` : ''}
       ${metaRaw ? `<div class="graph-detail-section"><h4>节点信息</h4><div class="graph-detail-text">${esc(metaRaw)}</div></div>` : ''}
       ${extra.length ? `<div class="graph-detail-section"><h4>节点信息</h4><dl class="graph-detail-kv">${extra.map(([k, v]) => `<dt>${esc(META_LABELS[k] || k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl></div>` : ''}
-      ${node.asset_id ? `<div class="graph-detail-section"><a class="btn btn-ghost btn-sm" href="#/assets">在资产台账中查看 →</a></div>` : ''}
+      ${node.asset_id ? `<div class="graph-detail-section"><a class="btn btn-ghost btn-sm" href="#/assets">在资产核查中查看 →</a></div>` : ''}
       ${node.type === 'indicator' && metaObj.record_id ? `<div class="graph-detail-section"><a class="btn btn-ghost btn-sm" href="#/assess">在测评记录中查看 →</a></div>` : ''}
     </div>`;
     panel.classList.add('open');
@@ -1214,7 +1214,7 @@
     if (this.mode === 'asset' && nodes.length <= 1 && !running) {
       this.setOverlay('hint', `<div class="graph-overlay-card">
         <span class="badge badge-gray">提示</span>
-        <span>当前项目还没有登记资产，先到 <a href="#/assets">资产台账</a> 添加资产后即可查看测评拓扑。</span>
+        <span>当前项目还没有登记资产，先到 <a href="#/assets">资产核查</a> 添加资产后即可查看测评拓扑。</span>
         <a class="btn btn-primary btn-sm" href="#/assets">去添加资产</a>
       </div>`);
       return;

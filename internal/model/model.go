@@ -425,6 +425,7 @@ type AssetLedgerItem struct {
 	CurrentCheck     string         `json:"current_check,omitempty"`
 	LastRunID        string         `json:"last_run_id,omitempty"`
 	LastCheckedAt    *time.Time     `json:"last_checked_at,omitempty"`
+	LastError        string         `json:"last_error,omitempty"`
 	RiskCounts       map[string]int `json:"risk_counts,omitempty"`
 }
 

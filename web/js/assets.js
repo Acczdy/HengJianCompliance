@@ -262,7 +262,7 @@
   function renderTableLoading() {
     const el = document.getElementById('assets-table');
     if (!el) return;
-    el.innerHTML = `<div class="empty"><span class="spinner lg"></span><p style="margin-top:10px">正在加载资产台账…</p></div>`;
+    el.innerHTML = `<div class="empty"><span class="spinner lg"></span><p style="margin-top:10px">正在加载资产清单…</p></div>`;
   }
 
   function renderTableError(msg) {
@@ -280,7 +280,7 @@
       el.innerHTML = `<div class="empty">
         <div class="empty-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M8 12h8M8 16h5"/></svg></div>
         <h3>还没有测评项目</h3>
-        <p>资产需要归属到测评项目后再登记与测评。请先创建项目并绑定测评标准，再回到资产台账添加主机资产。</p>
+        <p>资产需要归属到测评项目后再登记与测评。请先创建项目并绑定测评标准，再回到资产核查添加主机资产。</p>
         <a class="btn btn-primary" href="#/projects">前往项目管理</a>
       </div>`;
       const sub = document.getElementById('assets-sub');
@@ -301,7 +301,7 @@
     if (!scope.length) {
       el.innerHTML = `<div class="empty">
         <div class="empty-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01M11 7.5h6M11 16.5h6"/></svg></div>
-        <h3>${S.filters.projectId ? '当前项目还没有登记资产' : '资产台账为空'}</h3>
+        <h3>${S.filters.projectId ? '当前项目还没有登记资产' : '资产清单为空'}</h3>
         <p>登记主机地址与登录凭据后，可按项目发起远程核查测评；每项检查结果会归档为“远程核查”证据材料。</p>
         <button class="btn btn-primary" id="assets-empty-add">+ 新建资产</button>
       </div>`;
@@ -347,7 +347,7 @@
         : `<span class="muted">—</span>`;
       const statusHtml = `<div class="asset-status-cell">
           <div class="flex gap-8 wrap">${assessmentStatusBadge(a.assessment_status || '未测评')}${running ? `<span class="hint">${pct}%</span>` : ''}</div>
-          ${running ? `<div class="asset-mini-progress"><div class="progress-bar"><div class="progress-fill" style="width:${pct}%"></div></div></div>${a.current_check ? `<div class="cell-sub clamp">当前：${esc(a.current_check)}</div>` : ''}` : `<div class="cell-sub asset-last-sub">最近：${a.last_checked_at ? fmtDate(a.last_checked_at) : '未测评'}</div>`}
+          ${running ? `<div class="asset-mini-progress"><div class="progress-bar"><div class="progress-fill" style="width:${pct}%"></div></div></div>${a.current_check ? `<div class="cell-sub clamp">当前：${esc(a.current_check)}</div>` : ''}` : `<div class="cell-sub asset-last-sub">最近：${a.last_checked_at ? fmtDate(a.last_checked_at) : '未测评'}</div>${a.last_error && a.assessment_status === '测评异常' ? `<div class="cell-sub asset-error clamp" title="${esc(a.last_error)}">原因：${esc(a.last_error)}</div>` : ''}`}
         </div>`;
       return `<tr data-id="${esc(a.id)}" class="${running ? 'row-running' : ''}">
         <td class="col-check"><input type="checkbox" class="asset-check" data-id="${esc(a.id)}" ${S.selected.has(a.id) ? 'checked' : ''} ${canBatch ? '' : 'disabled'} title="${canBatch ? '选择该资产' : '请先选择测评项目'}" /></td>
@@ -592,7 +592,7 @@
     });
   }
 
-  function openAssetModal(existing) {
+  function openAssetModal(existing, onSaved) {
     if (!S.projects.length) { toast('请先创建测评项目', 'info'); return; }
     const editing = !!existing;
     const a = existing || {
@@ -613,7 +613,7 @@
         <div class="field"><label>所属项目 <span class="req">*</span></label><select id="am-project"><option value="">请选择项目…</option>${projectOptions}</select></div>
         <div class="field"><label>资产名称 <span class="req">*</span></label><input id="am-name" type="text" value="${esc(a.name || '')}" placeholder="例如：核心业务服务器-01" /></div>
         <div class="field"><label>主机地址 / IP <span class="req">*</span></label><input id="am-host" type="text" value="${esc(a.host || '')}" placeholder="例如：192.168.1.10 或 host.example.com" /></div>
-        <div class="field"><label>SSH 端口（OpenSSH）</label><input id="am-port" type="number" min="1" max="65535" value="${Number(a.port) || 22}" style="max-width:140px" /><div class="hint">Windows 需启用 OpenSSH Server，默认 22；不是 RDP 3389</div></div>
+        <div class="field"><label>SSH 端口（OpenSSH）</label><input id="am-port" type="number" min="1" max="65535" value="${Number(a.port) || 22}" style="max-width:140px" /><div class="hint" id="am-port-hint">Windows 需启用 OpenSSH Server，默认 22；不是 RDP 3389</div></div>
         <div class="field"><label>操作系统</label><select id="am-os">${optionsHtml(OS_MAP, a.os || 'linux')}</select></div>
         <div class="field"><label>资产类型</label><select id="am-type">${optionsHtml(TYPE_MAP, a.asset_type || 'server')}</select></div>
         <div class="field"><label>运行环境</label><select id="am-env">${optionsHtml(ENV_MAP, a.environment || 'production')}</select></div>
@@ -648,6 +648,19 @@
       html,
       footer,
       onMount(root) {
+        const portInput = $('#am-port', root);
+        const osSel = $('#am-os', root);
+        const portHint = $('#am-port-hint', root);
+        const syncPortHint = () => {
+          const bad = !!osSel && osSel.value === 'windows' && Number(portInput && portInput.value) === 3389;
+          if (portHint) {
+            portHint.textContent = bad ? '3389 是 RDP 端口，不能用于 Windows 核查；请填写 OpenSSH SSH 端口（默认 22）' : 'Windows 需启用 OpenSSH Server，默认 22；不是 RDP 3389';
+            portHint.classList.toggle('asset-error', bad);
+          }
+        };
+        if (portInput) portInput.oninput = syncPortHint;
+        if (osSel) osSel.onchange = syncPortHint;
+        syncPortHint();
         const authSel = $('#am-auth', root);
         const toggleAuth = () => {
           const isPwd = authSel.value !== 'key';
@@ -673,6 +686,7 @@
             if (!body.name) { toast('请填写资产名称', 'error'); return; }
             if (!body.host) { toast('请填写主机地址 / IP', 'error'); return; }
             if (!Number.isInteger(body.port) || body.port < 1 || body.port > 65535) { toast('端口需为 1-65535 的整数', 'error'); return; }
+            if (body.os === 'windows' && body.port === 3389) { toast('Windows 远程核查使用 SSH，请启用 OpenSSH Server 并填写 SSH 端口（默认 22），不能使用 RDP 端口 3389', 'error', 6500); return; }
             const oldHtml = saveBtn.innerHTML;
             saveBtn.disabled = true;
             saveBtn.innerHTML = '<span class="spinner"></span>保存中…';
@@ -690,6 +704,7 @@
               }
               try { await loadAssets(true); } catch (e) { toast(e.message || String(e), 'error'); }
               App.refreshStatus();
+              if (typeof onSaved === 'function') onSaved();
             } catch (err) {
               saveBtn.disabled = false;
               saveBtn.innerHTML = oldHtml;
@@ -931,7 +946,7 @@
     updateAddButton();
     renderSummary();
     try { await loadAssets(true); } catch (err) { toast(err.message || String(err), 'error'); }
-    if (showToast) toast('资产台账已刷新', 'info', 1600);
+    if (showToast) toast('资产清单已刷新', 'info', 1600);
   }
 
   function bindPageEvents(view) {
@@ -979,11 +994,13 @@
     if (batchBtn) {
       batchBtn.onclick = () => {
         if (!S.filters.projectId) { toast('请先选择测评项目', 'info'); return; }
-        if (!S.selected.size) { toast('请先勾选要测评的资产', 'info'); return; }
+        if (!S.selected.size) { toast('请先勾选要核查的资产', 'info'); return; }
         launchChatAssess(Array.from(S.selected), S.filters.projectId);
       };
     }
   }
+
+  App.openAssetEditor = openAssetModal;
 
   App.pages.assets = async function (view) {
     resetPageState();
@@ -1028,7 +1045,7 @@
             <div><div class="card-title">资产清单</div><div class="card-sub" id="assets-sub">加载中…</div></div>
             <div class="flex gap-8 wrap">
               <span class="hint assets-sel-hint" id="assets-sel-hint" aria-live="polite"></span>
-              <button class="btn btn-sm btn-primary" id="assets-batch-assess" disabled title="请先选择测评项目">测评所选</button>
+              <button class="btn btn-sm btn-primary" id="assets-batch-assess" disabled title="请先选择测评项目">核查所选</button>
             </div>
           </div>
           <div class="card-body tight" id="assets-table"></div>

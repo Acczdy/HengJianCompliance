@@ -670,14 +670,24 @@
   }
 
   const TOOL_LABELS = {
+    Skill: '加载技能',
     run_asset_assessment: '远程只读核查',
+    get_asset_run: '核查记录详情',
+    list_asset_runs: '核查记录列表',
+    get_asset_check_catalog: '检查项目录',
+    list_assets: '资产清单',
+    list_projects: '项目列表',
+    list_standards: '标准列表',
+    get_indicators: '标准指标',
+    search_evidence: '材料检索',
+    get_evidence_document: '材料详情',
+    list_evidence: '材料列表',
     generate_standard_records: '批量生成测评记录',
     generate_assessment_record: '生成测评记录',
     get_assessment_record: '测评记录详情',
     list_assessment_records: '测评记录列表',
-    list_assets: '资产台账',
-    list_evidence: '材料检索',
-    get_asset_check_catalog: '检查项目录',
+    list_report_templates: '报告模板',
+    generate_project_report: '生成整体报告',
     generate_report: '生成整体报告',
   };
   const TOOL_STATUS_TONES = {
@@ -839,7 +849,7 @@
         const tone = k === '符合' ? 'green' : (k === '部分符合' ? 'orange' : (k === '不符合' || k === '测评异常' ? 'red' : 'gray'));
         return statChip(k, info.byStatus[k], tone);
       }).join('');
-      return `<div class="summary-card summary-assets"><div class="summary-card-head"><span class="summary-title">资产台账</span><span class="badge badge-gray">共 ${info.total} 台</span></div>${chips ? `<div class="run-stats">${chips}</div>` : ''}</div>`;
+      return `<div class="summary-card summary-assets"><div class="summary-card-head"><span class="summary-title">资产清单</span><span class="badge badge-gray">共 ${info.total} 台</span></div>${chips ? `<div class="run-stats">${chips}</div>` : ''}</div>`;
     }
     return '';
   }
@@ -864,7 +874,7 @@
     return `<details class="tool-item"${t.result === undefined ? ' open' : ''}>
       <summary>
         <span class="tool-ico">T</span>
-        <span class="tool-main"><span class="tool-name">${esc(toolLabel(t.name))}</span><span class="tool-raw-name">${esc(t.name || 'tool')}</span></span>
+        <span class="tool-main"><span class="tool-name">${esc(t.name === 'Skill' && t.input && t.input.name ? '加载技能 · ' + t.input.name : toolLabel(t.name))}</span><span class="tool-raw-name">${esc(t.name || 'tool')}</span></span>
         <span class="tool-status ${status}">${statusText}</span>
       </summary>
       <div class="tool-body">
