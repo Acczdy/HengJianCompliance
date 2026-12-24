@@ -18,16 +18,19 @@ func TestSeedBuiltinStandards(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(list) != 9 {
-		t.Fatalf("seeded %d standards, want 9", len(list))
+	if len(list) != 11 {
+		t.Fatalf("seeded %d standards, want 11", len(list))
 	}
 	wantOrder := []string{
-		"builtin-gbt45577", "builtin-djbh-level3", "builtin-gbt43697", "builtin-gbt39786",
+		"builtin-gbt45577", "builtin-djbh-level1", "builtin-djbh-level2", "builtin-djbh-level3",
+		"builtin-gbt43697", "builtin-gbt39786",
 		"builtin-pipl", "builtin-pipl-audit", "builtin-data-security-law", "builtin-cybersecurity-law",
 		"builtin-crossborder",
 	}
 	minCounts := map[string]int{
 		"builtin-gbt45577":          24,
+		"builtin-djbh-level1":       30,
+		"builtin-djbh-level2":       30,
 		"builtin-djbh-level3":       30,
 		"builtin-gbt43697":          12,
 		"builtin-gbt39786":          12,
@@ -70,7 +73,7 @@ func TestSeedBuiltinStandards(t *testing.T) {
 		t.Fatalf("second Seed: %v", err)
 	}
 	list2, _ := st.ListStandards()
-	if len(list2) != 9 {
+	if len(list2) != 11 {
 		t.Fatalf("after second seed got %d standards", len(list2))
 	}
 	std2, _ := st.GetStandard("builtin-gbt45577")

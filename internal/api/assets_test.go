@@ -423,3 +423,50 @@ func TestAssetsAPIAllowsWindowsRDPPort(t *testing.T) {
 		t.Fatalf("created windows asset wrong: %+v", created.Asset)
 	}
 }
+
+func TestDatabaseAssetCreateAndCatalog(t *testing.T) {
+	s, st := newTestAPIServer(t)
+	proj := &model.Project{ID: "proj-db-api", Name: "数据库项目"}
+	if err := st.SaveProject(proj); err != nil {
+		t.Fatal(err)
+	}
+	code, raw := doAPI(t, s, "POST", "/api/assets", map[string]any{
+		"project_id": proj.ID, "name": "pg-01", "host": "192.168.1.20",
+		"os": "linux", "asset_type": "database", "db_type": "postgresql", "username": "auditor", "password": "DbPass123!",
+	})
+	if code != http.StatusOK {
+		t.Fatalf("create db asset: code=%d body=%s", code, raw)
+	}
+	var created struct {
+		Asset model.Asset `json:"asset"`
+	}
+	if err := json.Unmarshal(raw, &created); err != nil {
+		t.Fatal(err)
+	}
+	if created.Asset.AssetType != "database" || created.Asset.DBType != "postgresql" || created.Asset.Port != 5432 {
+		t.Fatalf("db asset fields wrong: %+v", created.Asset)
+	}
+	if strings.Contains(string(raw), "DbPass123!") {
+		t.Fatalf("db asset response leaked password")
+	}
+	if code, raw := doAPI(t, s, "POST", "/api/assets", map[string]any{
+		"project_id": proj.ID, "name": "bad-db", "host": "192.168.1.21",
+		"asset_type": "database", "db_type": "sqlite",
+	}); code != http.StatusBadRequest {
+		t.Fatalf("invalid db_type code=%d body=%s", code, raw)
+	}
+	code, raw = doAPI(t, s, "GET", "/api/assets/check-catalog?asset_type=database&db_type=postgresql", nil)
+	if code != http.StatusOK {
+		t.Fatalf("catalog code=%d", code)
+	}
+	var cat struct {
+		Checks []model.CheckDefinition `json:"checks"`
+		Total  int                     `json:"total"`
+	}
+	if err := json.Unmarshal(raw, &cat); err != nil {
+		t.Fatal(err)
+	}
+	if cat.Total < 6 || len(cat.Checks) != cat.Total {
+		t.Fatalf("db catalog wrong: total=%d", cat.Total)
+	}
+}

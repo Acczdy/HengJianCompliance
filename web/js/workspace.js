@@ -1,7 +1,20 @@
 /* Project workspace: scenario-guided workflow for assessment projects */
 (function () {
+  const WS_DB_TYPES = [['mysql', 'MySQL / MariaDB'], ['postgresql', 'PostgreSQL'], ['redis', 'Redis'], ['mongodb', 'MongoDB']];
+  const WS_DB_PORTS = { mysql: 3306, postgresql: 5432, redis: 6379, mongodb: 27017 };
+  const WS_TYPES = [['server', '服务器'], ['database', '数据库'], ['network', '网络设备'], ['application', '应用系统'], ['terminal', '终端'], ['other', '其他']];
+
   function isWindowsAsset(a) {
     return String((a && a.os) || '').toLowerCase() === 'windows';
+  }
+
+  function isDatabaseAsset(a) {
+    return String((a && a.asset_type) || '').toLowerCase() === 'database';
+  }
+
+  function defaultAssetPort(osName, assetType, dbType) {
+    if (assetType === 'database') return WS_DB_PORTS[dbType] || 3306;
+    return String(osName || '').toLowerCase() === 'windows' ? 3389 : 22;
   }
 
   const WS = {
@@ -230,7 +243,7 @@
       const status = a.assessment_status || '未测评';
       return `<tr data-ws-asset-row="${esc(a.id)}">
         <td><input type="checkbox" class="ws-asset-check" data-id="${esc(a.id)}" ${checked ? 'checked' : ''} aria-label="选择 ${esc(a.name || a.host)}" /></td>
-        <td><div class="cell-title">${esc(a.name || '未命名资产')}</div><div class="cell-sub">${esc(a.os || 'linux')} · ${esc(a.asset_type || '服务器')}</div></td>
+        <td><div class="cell-title">${esc(a.name || '未命名资产')}</div><div class="cell-sub">${esc(a.os || 'linux')} · ${esc(a.asset_type || '服务器')}${isDatabaseAsset(a) ? ' · ' + esc((WS_DB_TYPES.find(x => x[0] === (a.db_type || 'mysql')) || ['', a.db_type || 'mysql'])[1]) : ''}</div></td>
         <td><div class="mono">${esc((a.username ? a.username + '@' : '') + (a.host || '—') + (a.port ? ':' + a.port : ''))}</div>${a.description ? `<div class="cell-sub clamp">${esc(a.description)}</div>` : ''}</td>
         <td>${assetStatusBadge(a)}${running && a.progress ? `<div class="hint">${esc(a.progress)}% · ${esc(a.current_check || '核查中')}</div>` : ''}${a.last_error && a.assessment_status === '测评异常' ? `<div class="cell-sub clamp" title="${esc(a.last_error)}">${esc(a.last_error)}</div>` : ''}</td>
         <td><div class="table-actions">
@@ -393,6 +406,14 @@
   function reportTemplateDefault() {
     const sc = detectScenario();
     const ids = (WS.templates || []).map(t => t.id);
+    const sid = (WS.project && WS.project.standard_id) || '';
+    const byStd = {
+      'builtin-djbh-level1': 'builtin-report-djbh-level1',
+      'builtin-djbh-level2': 'builtin-report-djbh-level2',
+      'builtin-djbh-level3': 'builtin-report-djbh-level3',
+    };
+    if (byStd[sid] && ids.includes(byStd[sid])) return byStd[sid];
+    if (sc.key === 'djbh' && ids.includes('builtin-report-djbh-level3')) return 'builtin-report-djbh-level3';
     if (sc.key === 'djbh' && ids.includes('builtin-report-djbh')) return 'builtin-report-djbh';
     if (ids.includes('builtin-report-standard')) return 'builtin-report-standard';
     return ids[0] || '';
@@ -654,7 +675,7 @@
           </div>
           <div class="field full"><div class="flex gap-8 wrap" style="align-items:center">
             <a class="btn btn-sm" href="/api/assets/import-template" download="asset-import-template.csv">下载 CSV 模板</a>
-            <span class="hint">必需列：资产名称、主机地址；其余列可按模板补充端口、操作系统、登录凭据等。</span>
+            <span class="hint">必需列：资产名称、主机地址；其余列可按模板补充端口、资产类型、数据库类型、操作系统、登录凭据等。</span>
           </div></div>
         </div>
         <div id="ws-imp-result" style="margin-top:10px"></div>`,
@@ -704,15 +725,17 @@
   function openAddAssetModal() {
     if (!App.hasPerm('assets')) { toast('当前账号无资产管理权限', 'error'); return; }
     openModal({
-      title: '新增服务器资产',
+      title: '新增资产',
       wide: true,
       html: `
-        <div class="notice" style="margin-bottom:12px">资产归属项目：<strong>${esc((WS.project && WS.project.name) || '')}</strong>。凭据仅用于服务端远程只读核查，保存后不回显。</div>
+        <div class="notice" style="margin-bottom:12px">资产归属项目：<strong>${esc((WS.project && WS.project.name) || '')}</strong>。凭据仅用于服务端只读核查，保存后不回显。</div>
         <div class="form-grid">
           <div class="field"><label>资产名称 <span class="req">*</span></label><input id="ws-a-name" type="text" placeholder="例如：核心业务服务器-01" /></div>
           <div class="field"><label>主机地址 / IP <span class="req">*</span></label><input id="ws-a-host" type="text" placeholder="例如：192.168.1.10" /></div>
+          <div class="field"><label>资产类型</label><select id="ws-a-type">${WS_TYPES.map(([v, l]) => `<option value="${v}">${l}</option>`).join('')}</select></div>
           <div class="field"><label>操作系统</label><select id="ws-a-os"><option value="linux">Linux</option><option value="windows">Windows</option></select></div>
-          <div class="field"><label>端口</label><input id="ws-a-port" type="number" min="1" max="65535" value="22" /><div class="hint">Linux 默认 22；Windows 默认 3389（RDP）</div></div>
+          <div class="field hidden" id="ws-a-dbtype-wrap"><label>数据库类型</label><select id="ws-a-dbtype">${WS_DB_TYPES.map(([v, l]) => `<option value="${v}">${l}</option>`).join('')}</select></div>
+          <div class="field"><label>端口</label><input id="ws-a-port" type="number" min="1" max="65535" value="22" /><div class="hint">Linux 22 · Windows 3389 · 数据库按类型匹配</div></div>
           <div class="field"><label>登录用户名</label><input id="ws-a-user" type="text" placeholder="例如：root / auditor" /></div>
           <div class="field"><label>认证方式</label><select id="ws-a-auth"><option value="password">密码认证</option><option value="key">私钥认证</option></select></div>
           <div class="field full" id="ws-a-pwd-wrap"><label>登录密码</label><input id="ws-a-pwd" type="password" autocomplete="new-password" placeholder="用于远程只读核查" /></div>
@@ -724,13 +747,23 @@
       onMount(root) {
         const portInput = $('#ws-a-port', root);
         const osSel = $('#ws-a-os', root);
-        const syncPortForOS = () => {
-          if (!osSel || !portInput) return;
+        const typeSel = $('#ws-a-type', root);
+        const dbSel = $('#ws-a-dbtype', root);
+        const dbWrap = $('#ws-a-dbtype-wrap', root);
+        let lastDefault = 22;
+        const syncAssetFields = () => {
+          const isDb = !!typeSel && typeSel.value === 'database';
+          if (dbWrap) dbWrap.classList.toggle('hidden', !isDb);
+          if (!portInput) return;
+          const nextDefault = defaultAssetPort(osSel ? osSel.value : 'linux', typeSel ? typeSel.value : 'server', dbSel ? dbSel.value : 'mysql');
           const cur = Number(portInput.value || 0);
-          if (osSel.value === 'windows' && (!cur || cur === 22)) portInput.value = 3389;
-          else if (osSel.value === 'linux' && (!cur || cur === 3389)) portInput.value = 22;
+          if (!cur || cur === lastDefault) portInput.value = nextDefault;
+          lastDefault = nextDefault;
         };
-        if (osSel) osSel.onchange = syncPortForOS;
+        if (osSel) osSel.onchange = syncAssetFields;
+        if (typeSel) typeSel.onchange = syncAssetFields;
+        if (dbSel) dbSel.onchange = syncAssetFields;
+        syncAssetFields();
         const authSel = $('#ws-a-auth', root);
         const toggleAuth = () => {
           const isPwd = authSel.value !== 'key';
@@ -745,8 +778,10 @@
             project_id: WS.projectId,
             name: $('#ws-a-name', root).value.trim(),
             host: $('#ws-a-host', root).value.trim(),
-            port: Number($('#ws-a-port', root).value || ($('#ws-a-os', root).value === 'windows' ? 3389 : 22)),
+            port: Number($('#ws-a-port', root).value || defaultAssetPort($('#ws-a-os', root).value, $('#ws-a-type', root).value, $('#ws-a-dbtype', root).value)),
             os: $('#ws-a-os', root).value,
+            asset_type: $('#ws-a-type', root).value,
+            db_type: $('#ws-a-type', root).value === 'database' ? $('#ws-a-dbtype', root).value : '',
             username: $('#ws-a-user', root).value.trim(),
             auth_type: authSel.value,
             description: $('#ws-a-desc', root).value.trim(),
@@ -794,8 +829,9 @@
   async function startAssetAssessment(ids) {
     const chosen = (ids || []).map(id => WS.assets.find(a => a.id === id)).filter(Boolean);
     if (!chosen.length) { toast('请先选择要核查的资产', 'info'); return; }
-    if (chosen.some(isWindowsAsset)) {
-      if (chosen.length === 1 && isWindowsAsset(chosen[0]) && typeof App.openWindowsCollectorModal === 'function') {
+    const winHosts = chosen.filter(a => isWindowsAsset(a) && !isDatabaseAsset(a));
+    if (winHosts.length) {
+      if (chosen.length === 1 && winHosts.length === 1 && typeof App.openWindowsCollectorModal === 'function') {
         App.openWindowsCollectorModal(chosen[0], () => loadWorkspace(false));
       } else {
         toast('Windows 资产请逐台点击行内“开始核查”完成本地采集；批量核查仅支持 Linux 资产', 'info', 5500);

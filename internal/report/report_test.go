@@ -27,10 +27,10 @@ func TestSeedTemplates(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(list) != 3 {
-		t.Fatalf("seeded %d templates, want 3", len(list))
+	if len(list) != 6 {
+		t.Fatalf("seeded %d templates, want 6", len(list))
 	}
-	want := []string{TemplateStandardID, TemplateDJBHID, TemplateBriefID}
+	want := []string{TemplateStandardID, TemplateDJBHID, TemplateBriefID, "builtin-report-djbh-level1", "builtin-report-djbh-level2", "builtin-report-djbh-level3"}
 	for i, id := range want {
 		if list[i].ID != id {
 			t.Errorf("template[%d] = %s, want %s (insertion order)", i, list[i].ID, id)
@@ -52,7 +52,7 @@ func TestSeedTemplates(t *testing.T) {
 		t.Fatalf("second SeedTemplates: %v", err)
 	}
 	list2, _ := st.ListReportTemplates()
-	if len(list2) != 3 {
+	if len(list2) != 6 {
 		t.Fatalf("after second seed got %d templates", len(list2))
 	}
 	tpl, err := st.GetReportTemplate(TemplateBriefID)

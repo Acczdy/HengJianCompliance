@@ -328,6 +328,7 @@ type Asset struct {
 	Port          int       `json:"port"`
 	OS            string    `json:"os"` // linux | windows
 	AssetType     string    `json:"asset_type,omitempty"`
+	DBType        string    `json:"db_type,omitempty"` // mysql | postgresql | redis | mongodb
 	Environment   string    `json:"environment,omitempty"`
 	Owner         string    `json:"owner,omitempty"`
 	Department    string    `json:"department,omitempty"`

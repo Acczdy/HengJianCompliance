@@ -59,6 +59,24 @@ var builtinTemplates = []builtinTemplate{
 		Description: "一页纸简洁版测评报告，包含总体结论、主要问题、整改建议及逐条测评结论列表。",
 		File:        "templates/brief.tmpl",
 	},
+	{
+		ID:          "builtin-report-djbh-level1",
+		Name:        "等级保护一级测评报告模板",
+		Description: "等级保护第一级测评报告，包含测评概述、结论汇总、分项结果、主要问题与整改建议及证据附录。",
+		File:        "templates/djbh-l1.tmpl",
+	},
+	{
+		ID:          "builtin-report-djbh-level2",
+		Name:        "等级保护二级测评报告模板",
+		Description: "等级保护第二级测评报告，包含测评概述、结论汇总、分项结果、主要问题与整改建议及证据附录。",
+		File:        "templates/djbh-l2.tmpl",
+	},
+	{
+		ID:          "builtin-report-djbh-level3",
+		Name:        "等级保护三级测评报告模板",
+		Description: "等级保护第三级测评报告，包含测评概述、结论汇总、分项结果、主要问题与整改建议及证据附录。",
+		File:        "templates/djbh-l3.tmpl",
+	},
 }
 
 // Service generates overall assessment reports from per-indicator records and

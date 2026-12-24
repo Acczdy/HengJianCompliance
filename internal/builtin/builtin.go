@@ -97,14 +97,16 @@ func Seed(st *store.Store) error {
 
 	priority := map[string]int{
 		"builtin-gbt45577":          1,
-		"builtin-djbh-level3":       2,
-		"builtin-gbt43697":          3,
-		"builtin-gbt39786":          4,
-		"builtin-pipl":              5,
-		"builtin-pipl-audit":        6,
-		"builtin-data-security-law": 7,
-		"builtin-cybersecurity-law": 8,
-		"builtin-crossborder":       9,
+		"builtin-djbh-level1":       2,
+		"builtin-djbh-level2":       3,
+		"builtin-djbh-level3":       4,
+		"builtin-gbt43697":          5,
+		"builtin-gbt39786":          6,
+		"builtin-pipl":              7,
+		"builtin-pipl-audit":        8,
+		"builtin-data-security-law": 9,
+		"builtin-cybersecurity-law": 10,
+		"builtin-crossborder":       11,
 	}
 	sort.SliceStable(defs, func(i, j int) bool {
 		pi, okI := priority[defs[i].ID]
@@ -151,7 +153,7 @@ func Seed(st *store.Store) error {
 
 func defaultStandardType(id string) string {
 	switch id {
-	case "builtin-gbt45577", "builtin-djbh-level3", "builtin-gbt43697", "builtin-gbt39786":
+	case "builtin-gbt45577", "builtin-djbh-level1", "builtin-djbh-level2", "builtin-djbh-level3", "builtin-gbt43697", "builtin-gbt39786":
 		return "国家标准"
 	case "builtin-pipl", "builtin-pipl-audit", "builtin-data-security-law", "builtin-cybersecurity-law", "builtin-crossborder":
 		return "法律法规"

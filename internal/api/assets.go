@@ -44,6 +44,32 @@ func normalizeAssetAuthType(v string) (string, bool) {
 	}
 }
 
+func normalizeAssetTypeInput(v string) string {
+	return strings.ToLower(strings.TrimSpace(v))
+}
+
+func defaultPortForAsset(osName, assetType, dbType string) int {
+	if assetType == "database" {
+		if p := asset.DefaultDBPort(dbType); p > 0 {
+			return p
+		}
+	}
+	if osName == "windows" {
+		return 3389
+	}
+	return 22
+}
+
+func normalizeAssetDBType(assetType, raw string) (string, bool) {
+	if assetType != "database" {
+		return "", true
+	}
+	if strings.TrimSpace(raw) == "" {
+		return "mysql", true
+	}
+	return asset.NormalizeDBType(raw)
+}
+
 func cleanTags(tags []string) []string {
 	out := make([]string, 0, len(tags))
 	seen := map[string]bool{}
@@ -71,7 +97,7 @@ func (s *Server) ledgerItemForAsset(a model.Asset) model.AssetLedgerItem {
 	base := model.MaskAsset(a)
 	total := 0
 	if s.asset != nil {
-		total = len(s.asset.Catalog(a.OS))
+		total = len(s.asset.CatalogForAsset(a))
 	}
 	return model.AssetLedgerItem{Asset: base, AssessmentStatus: "未测评", Total: total}
 }
@@ -137,6 +163,7 @@ type assetInput struct {
 	Port        int      `json:"port"`
 	OS          string   `json:"os"`
 	AssetType   string   `json:"asset_type"`
+	DBType      string   `json:"db_type"`
 	Environment string   `json:"environment"`
 	Owner       string   `json:"owner"`
 	Department  string   `json:"department"`
@@ -177,17 +204,23 @@ func (s *Server) handleCreateAsset(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "主机地址不能为空")
 		return
 	}
-	port := in.Port
-	if port == 0 {
-		port = 22
-	}
-	if port < 1 || port > 65535 {
-		writeError(w, http.StatusBadRequest, "端口无效（范围 1-65535）")
-		return
-	}
 	osName, ok := normalizeAssetOSInput(in.OS)
 	if !ok {
 		writeError(w, http.StatusBadRequest, "操作系统仅支持 linux 或 windows")
+		return
+	}
+	assetType := normalizeAssetTypeInput(in.AssetType)
+	dbType, ok := normalizeAssetDBType(assetType, in.DBType)
+	if !ok {
+		writeError(w, http.StatusBadRequest, "数据库类型仅支持 mysql、postgresql、redis 或 mongodb")
+		return
+	}
+	port := in.Port
+	if port == 0 {
+		port = defaultPortForAsset(osName, assetType, dbType)
+	}
+	if port < 1 || port > 65535 {
+		writeError(w, http.StatusBadRequest, "端口无效（范围 1-65535）")
 		return
 	}
 	authType, ok := normalizeAssetAuthType(in.AuthType)
@@ -213,7 +246,8 @@ func (s *Server) handleCreateAsset(w http.ResponseWriter, r *http.Request) {
 		Host:        host,
 		Port:        port,
 		OS:          osName,
-		AssetType:   strings.TrimSpace(in.AssetType),
+		AssetType:   assetType,
+		DBType:      dbType,
 		Environment: strings.TrimSpace(in.Environment),
 		Owner:       strings.TrimSpace(in.Owner),
 		Department:  strings.TrimSpace(in.Department),
@@ -264,6 +298,7 @@ func (s *Server) handleUpdateAsset(w http.ResponseWriter, r *http.Request) {
 		Port        *int      `json:"port"`
 		OS          *string   `json:"os"`
 		AssetType   *string   `json:"asset_type"`
+		DBType      *string   `json:"db_type"`
 		Environment *string   `json:"environment"`
 		Owner       *string   `json:"owner"`
 		Department  *string   `json:"department"`
@@ -311,9 +346,6 @@ func (s *Server) handleUpdateAsset(w http.ResponseWriter, r *http.Request) {
 	}
 	if in.Port != nil {
 		port := *in.Port
-		if port == 0 {
-			port = 22
-		}
 		if port < 1 || port > 65535 {
 			writeError(w, http.StatusBadRequest, "端口无效（范围 1-65535）")
 			return
@@ -329,7 +361,18 @@ func (s *Server) handleUpdateAsset(w http.ResponseWriter, r *http.Request) {
 		a.OS = osName
 	}
 	if in.AssetType != nil {
-		a.AssetType = strings.TrimSpace(*in.AssetType)
+		a.AssetType = normalizeAssetTypeInput(*in.AssetType)
+	}
+	if in.DBType != nil {
+		a.DBType = strings.TrimSpace(*in.DBType)
+	}
+	if in.AssetType != nil || in.DBType != nil {
+		dbType, ok := normalizeAssetDBType(a.AssetType, a.DBType)
+		if !ok {
+			writeError(w, http.StatusBadRequest, "数据库类型仅支持 mysql、postgresql、redis 或 mongodb")
+			return
+		}
+		a.DBType = dbType
 	}
 	if in.Environment != nil {
 		a.Environment = strings.TrimSpace(*in.Environment)
@@ -354,6 +397,15 @@ func (s *Server) handleUpdateAsset(w http.ResponseWriter, r *http.Request) {
 	}
 	if in.Enabled != nil {
 		a.Enabled = *in.Enabled
+	}
+	if a.AssetType == "database" && strings.TrimSpace(a.DBType) == "" {
+		a.DBType = "mysql"
+	}
+	if a.AssetType != "database" {
+		a.DBType = ""
+	}
+	if a.Port == 0 {
+		a.Port = defaultPortForAsset(a.OS, a.AssetType, a.DBType)
 	}
 	// Credentials: blank or masked values preserve the existing secret.
 	if in.Password != nil && !isMaskedSecretInput(*in.Password) {
@@ -443,8 +495,8 @@ func (s *Server) handleImportWindowsCollectorResult(w http.ResponseWriter, r *ht
 		writeError(w, http.StatusNotFound, "未找到资产")
 		return
 	}
-	if strings.ToLower(strings.TrimSpace(a.OS)) != "windows" {
-		writeError(w, http.StatusBadRequest, "仅 Windows 资产支持本地采集导入")
+	if asset.IsDatabaseAsset(*a) || strings.ToLower(strings.TrimSpace(a.OS)) != "windows" {
+		writeError(w, http.StatusBadRequest, "仅 Windows 服务器资产支持本地采集导入")
 		return
 	}
 	var in asset.WindowsCollectorResult
@@ -462,8 +514,8 @@ func (s *Server) handleImportWindowsCollectorResult(w http.ResponseWriter, r *ht
 }
 
 func (s *Server) handleCheckCatalog(w http.ResponseWriter, r *http.Request) {
-	osName := r.URL.Query().Get("os")
-	checks := s.asset.Catalog(osName)
+	q := r.URL.Query()
+	checks := asset.CatalogForAssetType(q.Get("asset_type"), q.Get("os"), q.Get("db_type"))
 	writeJSON(w, http.StatusOK, map[string]any{"checks": checks, "total": len(checks)})
 }
 

@@ -245,7 +245,7 @@ func (s *Service) buildAssetGraph(project *model.Project, assetID string, resp *
 		resultMap = map[string]model.AssetCheckResult{}
 	}
 
-	checks := Catalog(selected.OS)
+	checks := CatalogForAssetType(selected.AssetType, selected.OS, selected.DBType)
 	seenChecks := map[string]bool{}
 	activeCheckID := ""
 	if isRunningAsset && prog.CurrentCheckID != "" {

@@ -9,6 +9,7 @@ import (
 
 	"github.com/Autumn-27/norma/tool"
 
+	"data-security-assessor/internal/asset"
 	"data-security-assessor/internal/gateway"
 	"data-security-assessor/internal/model"
 	"data-security-assessor/internal/sensitive"
@@ -101,6 +102,7 @@ func (m *Manager) toolListAssets(defaultProjectID, owner string) tool.CoreTool {
 				OS               string         `json:"os"`
 				Port             int            `json:"port"`
 				AssetType        string         `json:"asset_type,omitempty"`
+				DBType           string         `json:"db_type,omitempty"`
 				Environment      string         `json:"environment,omitempty"`
 				Owner            string         `json:"owner,omitempty"`
 				Department       string         `json:"department,omitempty"`
@@ -148,6 +150,7 @@ func (m *Manager) toolListAssets(defaultProjectID, owner string) tool.CoreTool {
 					OS:               it.OS,
 					Port:             port,
 					AssetType:        it.AssetType,
+					DBType:           it.DBType,
 					Environment:      it.Environment,
 					Owner:            it.Owner,
 					Department:       it.Department,
@@ -167,7 +170,7 @@ func (m *Manager) toolListAssets(defaultProjectID, owner string) tool.CoreTool {
 				"assets":           out,
 				"total":            len(out),
 				"assets_by_status": byStatus,
-				"note":             "资产凭据仅保存在服务端，不会返回；host/username/credential_ref 为本地脱敏网关别名（可直接传给 run_asset_assessment 的 asset_id 或 alias），服务端会本地解析为真实资产并执行 SSH；远程核查结果会自动作为证据材料入库（source=remote_check）。",
+				"note":             "资产凭据仅保存在服务端，不会返回；host/username/credential_ref 为本地脱敏网关别名（可直接传给 run_asset_assessment 的 asset_id 或 alias），服务端会本地解析为真实资产。Linux 服务器使用 SSH，Windows 使用 RDP 本地采集，数据库资产（asset_type=database，db_type=mysql/postgresql/redis/mongodb）直接连接数据库执行只读核查；核查结果会自动作为证据材料入库（source=remote_check）。",
 			}), nil
 		},
 	})
@@ -176,11 +179,13 @@ func (m *Manager) toolListAssets(defaultProjectID, owner string) tool.CoreTool {
 func (m *Manager) toolGetAssetCheckCatalog() tool.CoreTool {
 	return tool.Build(tool.Spec{
 		Name:        "get_asset_check_catalog",
-		Description: "获取服务器远程只读检查项目录（标题、类别、标准参考、风险等级、适用操作系统）。检查项全部为内置只读白名单命令，不支持任意自定义命令；执行前可用本工具确认 check_ids。",
+		Description: "获取资产检查项目录（标题、类别、标准参考、风险等级）。支持 Linux/Windows 主机检查，以及数据库资产检查（asset_type=database，db_type=mysql/postgresql/redis/mongodb）。检查项全部为内置只读白名单，不支持任意自定义命令；执行前可用本工具确认 check_ids。",
 		Schema: map[string]any{
 			"type": "object",
 			"properties": map[string]any{
-				"os": map[string]any{"type": "string", "description": "操作系统：linux（默认）或 windows"},
+				"os":         map[string]any{"type": "string", "description": "操作系统：linux（默认）或 windows"},
+				"asset_type": map[string]any{"type": "string", "description": "可选，资产类型；database 时返回数据库直连检查项"},
+				"db_type":    map[string]any{"type": "string", "description": "可选，数据库类型：mysql、postgresql、redis、mongodb"},
 			},
 		},
 		ReadOnly:    func(json.RawMessage) bool { return true },
@@ -191,15 +196,22 @@ func (m *Manager) toolGetAssetCheckCatalog() tool.CoreTool {
 				return tool.Errorf("资产服务未初始化"), nil
 			}
 			var in struct {
-				OS string `json:"os"`
+				OS        string `json:"os"`
+				AssetType string `json:"asset_type"`
+				DBType    string `json:"db_type"`
 			}
 			_ = json.Unmarshal(raw, &in)
 			osName := strings.ToLower(strings.TrimSpace(in.OS))
 			if osName != "windows" {
 				osName = "linux"
 			}
-			checks := m.assetSvc.Catalog(osName)
-			return jsonResult(map[string]any{"os": osName, "checks": checks, "total": len(checks)}), nil
+			checks := asset.CatalogForAssetType(in.AssetType, osName, in.DBType)
+			resp := map[string]any{"os": osName, "checks": checks, "total": len(checks)}
+			if strings.EqualFold(strings.TrimSpace(in.AssetType), "database") {
+				resp["asset_type"] = "database"
+				resp["db_type"] = strings.ToLower(strings.TrimSpace(in.DBType))
+			}
+			return jsonResult(resp), nil
 		},
 	})
 }
@@ -222,7 +234,7 @@ func checkResultStatusText(status string) string {
 func (m *Manager) toolRunAssetAssessment(defaultProjectID, owner string) tool.CoreTool {
 	return tool.Build(tool.Spec{
 		Name:        "run_asset_assessment",
-		Description: "对资产清单中的一台服务器执行同步只读核查（内置白名单检查项，不执行任意命令）。Linux 资产通过 SSH 按资产端口执行，返回综合结论（符合/部分符合/不符合/测评异常）、各检查项状态与摘要，并自动将脱敏后的核查结果作为证据材料（source=remote_check）入库并关联到项目材料。Windows 资产默认端口 3389（RDP）；调用本工具会返回本地采集指引（在资产核查/项目工作台点击开始核查，下载只读脚本，RDP 登录目标机以管理员 PowerShell 运行后上传 windows-check-result.json，系统会生成核查记录与证据）。asset_id 可传资产 ID，也可传 list_assets 返回的网关别名（host-xxx / user-xxx / cred-xxx），服务端会在本地解析为真实资产。核查完成后可继续调用 generate_standard_records 基于项目材料（含本次核查证据）生成测评记录，再生成整体报告。凭据只在服务端使用，不会返回，也不要在对话中向用户索要密码或私钥。",
+		Description: "对资产清单中的服务器或数据库执行同步只读核查（内置白名单检查项，不执行任意命令）。Linux 服务器通过 SSH 按资产端口执行；数据库资产（asset_type=database，db_type=mysql/postgresql/redis/mongodb）通过数据库协议直连执行账号、监听、加密、审计等只读检查；Windows 服务器默认端口 3389（RDP），调用本工具会返回 RDP 本地采集指引。返回综合结论（符合/部分符合/不符合/测评异常）、各检查项状态与摘要，并自动将脱敏后的核查结果作为证据材料（source=remote_check）入库并关联到项目材料。asset_id 可传资产 ID，也可传 list_assets 返回的网关别名（host-xxx / user-xxx / cred-xxx），服务端会在本地解析为真实资产。核查完成后可继续调用 generate_standard_records 基于项目材料（含本次核查证据）生成测评记录，再生成整体报告。凭据只在服务端使用，不会返回，也不要在对话中向用户索要密码或私钥。",
 		Schema: map[string]any{
 			"type": "object",
 			"properties": map[string]any{
@@ -291,7 +303,7 @@ func (m *Manager) toolRunAssetAssessment(defaultProjectID, owner string) tool.Co
 					return tool.Errorf("资产未绑定项目，无法核查"), nil
 				}
 			}
-			if strings.EqualFold(strings.TrimSpace(a.OS), "windows") {
+			if strings.EqualFold(strings.TrimSpace(a.OS), "windows") && !strings.EqualFold(strings.TrimSpace(a.AssetType), "database") {
 				return jsonResult(map[string]any{
 					"asset_id":     a.ID,
 					"asset_name":   a.Name,
@@ -300,7 +312,7 @@ func (m *Manager) toolRunAssetAssessment(defaultProjectID, owner string) tool.Co
 					"status":       "needs_local_collector",
 					"mode":         "local_collector",
 					"conclusion":   "未核查",
-					"total":        len(m.assetSvc.Catalog(a.OS)),
+					"total":        len(m.assetSvc.CatalogForAsset(a)),
 					"completed":    0,
 					"passed":       0,
 					"warnings":     0,
@@ -311,7 +323,7 @@ func (m *Manager) toolRunAssetAssessment(defaultProjectID, owner string) tool.Co
 				}), nil
 			}
 			if tc != nil && tc.Emit != nil {
-				tc.Emit(tool.ProgressInfo{Message: fmt.Sprintf("开始对资产 %s 执行远程只读核查（共 %d 项检查）", a.Name, len(m.assetSvc.Catalog(a.OS)))})
+				tc.Emit(tool.ProgressInfo{Message: fmt.Sprintf("开始对资产 %s 执行只读核查（共 %d 项检查）", a.Name, len(m.assetSvc.CatalogForAsset(a)))})
 			}
 			run, runErr := m.assetSvc.RunAssetAssessmentWithProgress(ctx, a, in.CheckIDs, nil, "ai", func(r *model.AssetCheckRun) {
 				if tc == nil || tc.Emit == nil || r == nil || r.Status == "failed" || r.Status == "canceled" {

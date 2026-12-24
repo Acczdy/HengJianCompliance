@@ -15,7 +15,7 @@ license: "Internal assessment workflow"
 ## 核心原则
 1. **凭据只在服务端资产台账配置**：严禁在对话中询问或接收用户的服务器密码、私钥、私钥口令或令牌；也不要在回复、测评记录、报告或证据中输出这些内容。需要调整凭据或连接信息时，引导用户到“资产核查”页面或项目工作台编辑资产并做连通性测试。
 2. **本地脱敏网关别名**：资产的真实主机地址、登录用户名与凭据在本地网关中分别映射为 `host-xxx`、`user-xxx`、`cred-xxx` 别名。`list_assets` 返回的 `host` / `username` / `credential_ref` 都是别名（`masked=true` 表示已别名化），`run_asset_assessment` 接受 `asset_id` 或别名，服务端在本地解析为真实资产：Linux 执行 SSH 核查，Windows 返回本地采集指引。不要要求用户提供真实地址或凭据，也不要尝试还原别名。
-3. **只读白名单检查**：核查只使用系统内置的只读检查项，默认执行操作系统全部检查项（Linux 约 26 项、Windows 约 21 项），覆盖身份鉴别、访问控制、安全审计、入侵防范、恶意代码防范、可信验证、数据保密性、数据备份恢复、剩余信息保护，以及数据库（MySQL/MariaDB、PostgreSQL、Redis、MongoDB、SQL Server 等）和 Web 中间件（Nginx/Apache/Tomcat/IIS）配置检测；不执行任意自定义命令，不做任何写操作或服务重启。Linux 按资产端口（默认 22）通过 SSH 执行只读命令；Windows 默认端口 3389（RDP），通过 Windows 本地采集脚本核查。
+3. **只读白名单检查**：核查只使用系统内置的只读检查项，默认执行操作系统全部检查项（Linux 约 26 项、Windows 约 21 项），覆盖身份鉴别、访问控制、安全审计、入侵防范、恶意代码防范、可信验证、数据保密性、数据备份恢复、剩余信息保护，以及数据库（MySQL/MariaDB、PostgreSQL、Redis、MongoDB、SQL Server 等）和 Web 中间件（Nginx/Apache/Tomcat/IIS）配置检测；不执行任意自定义命令，不做任何写操作或服务重启。Linux 服务器按资产端口（默认 22）通过 SSH 执行只读命令；Windows 服务器默认端口 3389（RDP），通过 Windows 本地采集脚本核查；数据库资产（asset_type=database，db_type=mysql/postgresql/redis/mongodb）由服务端直连数据库执行只读核查（默认端口 3306/5432/6379/27017），无需 SSH。
 4. **脱敏规则与项目策略**：系统在“系统设置 → 脱敏网关”提供全局开关与规则目录（`private_key` / `credentials` / `url_credentials` / `bearer_jwt` / `id_card` / `mobile` / `bank_card` / `ip_address`），项目可覆盖为继承 / 开启 / 关闭并选择自定义规则子集。工具结果、证据片段与远程核查输出会按当前有效策略脱敏；不得尝试还原或索要脱敏前的值。关闭策略时保留原始输出，但凭据仍不会离开服务端。
 5. **结果自动入库**：每次远程核查会保存一条核查记录，并把脱敏后的 Markdown 证据文档（source=`remote_check`，关联资产与项目，主机/用户名为网关别名）写入材料库、加入项目材料；后续可直接检索引用。
 6. **结论口径**：存在“不符合”检查项 → 不符合；仅存在“警告”或“执行异常” → 部分符合；全部通过（含信息项）→ 符合；连接失败/认证失败/超时/用户停止 → 测评异常（用户停止时任务状态为已取消）。
@@ -31,7 +31,8 @@ license: "Internal assessment workflow"
 1. **确认项目与资产**
    - 使用当前会话绑定的 `project_id` 与 `asset_id`（如有）；需要列出时调用 `list_projects` / `list_assets(project_id)` 查看资产清单、网关别名与状态统计。
    - 若项目暂无资产：提示用户到“资产核查 / 项目工作台”添加服务器（地址、端口、操作系统、用户名与密码/私钥），并可先用“连通性测试”验证，不要臆造远程结果。
-   - Windows 资产默认端口 3389（RDP）。在资产核查/项目工作台点击 Windows 资产的“开始核查”会打开本地采集弹窗：下载 `windows-check-collector.ps1`，通过 RDP 登录目标机以管理员 PowerShell 运行，然后上传生成的 `windows-check-result.json`；系统会生成核查记录、结论和证据。
+   - 数据库资产：在资产中添加时选择资产类型“数据库”和数据库类型（MySQL/MariaDB、PostgreSQL、Redis、MongoDB），填写主机、端口、账号与密码；点击“开始核查”后直接连接数据库执行只读检查，不需要 SSH 或脚本。
+   - Windows 服务器资产默认端口 3389（RDP）。在资产核查/项目工作台点击 Windows 资产的“开始核查”会打开本地采集弹窗：下载 `windows-check-collector.ps1`，通过 RDP 登录目标机以管理员 PowerShell 运行，然后上传生成的 `windows-check-result.json`；系统会生成核查记录、结论和证据。
    - 如果会话未绑定项目，无法使用内嵌图谱或上传项目材料；应提示用户先在会话顶部选择项目。
 
 2. **确认检查范围（可选）**
@@ -42,7 +43,8 @@ license: "Internal assessment workflow"
    - 调用 `run_asset_assessment(asset_id 或 alias, check_ids?)`（同步执行，结果会持久化并自动生成证据材料）。
    - 阅读返回内容：综合结论（符合/部分符合/不符合/测评异常）、统计（通过/警告/不符合/执行异常/信息）、各检查项状态与脱敏摘要、`evidence_doc_id`。
    - 若 Linux 资产返回连接失败/认证失败等“测评异常”：结合返回的 `error` 说明可能原因（主机不可达、端口错误、用户名/认证方式不匹配、私钥口令错误等），引导用户在资产核查中编辑资产并重新测试连接，不要索取凭据。用户明确发起核查时，不得因为历史失败或 last_error 未变化而拒绝调用 run_asset_assessment。
-   - Windows 资产调用 `run_asset_assessment` 会返回 `needs_local_collector` 本地采集指引（不通过 SSH 执行）。应引导用户在资产核查页面点击 Windows 资产“开始核查”，按弹窗下载脚本、通过 RDP 运行并上传结果文件。
+   - Windows 服务器资产调用 `run_asset_assessment` 会返回 `needs_local_collector` 本地采集指引（不通过 SSH 执行）。应引导用户在资产核查页面点击 Windows 资产“开始核查”，按弹窗下载脚本、通过 RDP 运行并上传结果文件。
+   - 数据库资产调用 `run_asset_assessment` 会直接连接数据库执行 6-7 项只读检查（版本、账号口令、监听访问、传输加密、审计、权限等）；如连接失败，根据返回错误提示核对数据库类型、端口、账号密码、远程访问授权和网络可达性，不要索取凭据。
    - 若返回已取消：说明任务已按用户停止中止，可稍后重新发起。
 
 4. **复核与引用远程证据**

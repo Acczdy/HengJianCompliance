@@ -222,7 +222,7 @@ func (s *Service) ListLedger(projectID string) ([]model.AssetLedgerItem, error) 
 				t := live.updatedAt
 				item.LastCheckedAt = &t
 			} else if hasJob && snap.progress.Running && snap.assetIDs[a.ID] {
-				item.Total = len(resolveChecks(a.OS, snap.checkIDs))
+				item.Total = countChecksForAsset(a, snap.checkIDs)
 			}
 			if live != nil {
 				if live.currentCheckTitle != "" {
@@ -246,7 +246,7 @@ func (s *Service) ListLedger(projectID string) ([]model.AssetLedgerItem, error) 
 		}
 		if run == nil {
 			item.AssessmentStatus = statusUnassessed
-			item.Total = len(resolveChecks(a.OS, nil))
+			item.Total = len(CatalogForAssetType(a.AssetType, a.OS, a.DBType))
 			out = append(out, item)
 			continue
 		}
@@ -334,6 +334,9 @@ func (s *Service) RunAssetAssessmentWithProgress(ctx context.Context, asset mode
 func (s *Service) runAssetAssessment(ctx context.Context, asset model.Asset, checkIDs []string, maskOverride *bool, trigger string, onProgress func(*model.AssetCheckRun)) (*model.AssetCheckRun, error) {
 	if ctx == nil {
 		ctx = context.Background()
+	}
+	if IsDatabaseAsset(asset) {
+		return s.runDatabaseAssessment(ctx, asset, checkIDs, maskOverride, trigger, onProgress)
 	}
 	if normalizeOS(asset.OS) == "windows" {
 		return nil, fmt.Errorf("Windows 资产使用 RDP 本地采集，请点击“开始核查”下载采集脚本，RDP 登录目标机运行后上传 windows-check-result.json")
@@ -655,6 +658,8 @@ func buildEvidenceMarkdown(run *model.AssetCheckRun, view gateway.AssetView, ass
 	method := "SSH 只读白名单检查"
 	if run.Trigger == "local_collector" {
 		method = "Windows 本地采集脚本（只读白名单检查）"
+	} else if IsDatabaseAsset(asset) {
+		method = strings.ToUpper(valueOr(asset.DBType, "mysql")) + " 数据库只读直连检查"
 	}
 	fmt.Fprintf(&b, "- 核查方式：%s，共 %d 项（无写操作、无任意命令执行）\n", method, run.Total)
 	fmt.Fprintf(&b, "- 敏感数据转换：%s\n", maskLabel)
@@ -955,11 +960,11 @@ func (s *Service) StartProjectAssessment(projectID string, assetIDs, checkIDs []
 	}
 	totalChecks := 0
 	for _, a := range selected {
-		specs := resolveChecks(a.OS, checkIDs)
-		if len(specs) == 0 {
-			return "", fmt.Errorf("检查项不适用于资产 %s（操作系统：%s）", a.Name, normalizeOS(a.OS))
+		n := countChecksForAsset(a, checkIDs)
+		if n == 0 {
+			return "", fmt.Errorf("检查项不适用于资产 %s（资产类型：%s，操作系统：%s，数据库类型：%s）", a.Name, a.AssetType, normalizeOS(a.OS), a.DBType)
 		}
-		totalChecks += len(specs)
+		totalChecks += n
 	}
 	jobID := util.NewID("job")
 	s.mu.Lock()
@@ -1014,7 +1019,7 @@ func (s *Service) runProjectJob(jobID, projectID, projectName string, assets []m
 			j.progress.CurrentCheckTitle = ""
 			j.progress.Label = fmt.Sprintf("正在测评 %s（%d/%d 台）", a.Name, completedAssets+1, len(assets))
 		})
-		total := len(resolveChecks(a.OS, checkIDs))
+		total := countChecksForAsset(a, checkIDs)
 		baseCompleted := completedChecks
 		run, err := s.runAssetAssessment(ctx, a, checkIDs, maskOverride, trigger, func(r *model.AssetCheckRun) {
 			s.updateJob(projectID, jobID, func(j *projectJob) {

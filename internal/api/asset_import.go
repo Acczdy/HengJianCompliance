@@ -19,7 +19,7 @@ import (
 var importAssetHeaders = []string{
 	"资产名称", "主机地址", "端口", "操作系统", "资产类型", "运行环境",
 	"负责人", "所属部门", "重要级别", "标签", "登录用户名", "认证方式",
-	"密码", "私钥", "私钥口令", "启用", "描述",
+	"密码", "私钥", "私钥口令", "启用", "描述", "数据库类型",
 }
 
 var headerAliases = map[string]string{
@@ -40,6 +40,7 @@ var headerAliases = map[string]string{
 	"私钥口令": "passphrase", "口令": "passphrase", "passphrase": "passphrase",
 	"启用": "enabled", "是否启用": "enabled", "enabled": "enabled",
 	"描述": "description", "说明": "description", "备注": "description", "description": "description",
+	"数据库类型": "db_type", "数据库": "db_type", "db_type": "db_type", "dbtype": "db_type",
 	"项目": "project", "所属项目": "project", "项目id": "project", "project_id": "project", "project": "project",
 }
 
@@ -241,12 +242,14 @@ func (s *Server) handleImportAssets(w http.ResponseWriter, r *http.Request) {
 			errs = append(errs, rowError{Row: ri + 1, Error: "操作系统仅支持 linux 或 windows"})
 			continue
 		}
+		assetType := mapImportLabel(cell("asset_type"), importTypeMap)
+		dbType, ok := normalizeAssetDBType(assetType, cell("db_type"))
+		if !ok {
+			errs = append(errs, rowError{Row: ri + 1, Error: "数据库类型仅支持 mysql、postgresql、redis 或 mongodb"})
+			continue
+		}
 		if port == 0 {
-			if osName == "windows" {
-				port = 3389
-			} else {
-				port = 22
-			}
+			port = defaultPortForAsset(osName, assetType, dbType)
 		}
 		authTypeRaw := cell("auth_type")
 		authType := ""
@@ -282,9 +285,8 @@ func (s *Server) handleImportAssets(w http.ResponseWriter, r *http.Request) {
 		a.Host = host
 		a.Port = port
 		a.OS = osName
-		if v := cell("asset_type"); v != "" {
-			a.AssetType = mapImportLabel(v, importTypeMap)
-		}
+		a.AssetType = assetType
+		a.DBType = dbType
 		if v := cell("environment"); v != "" {
 			a.Environment = mapImportLabel(v, importEnvMap)
 		}
@@ -355,7 +357,7 @@ func (s *Server) handleAssetImportTemplate(w http.ResponseWriter, r *http.Reques
 	_ = cw.Write([]string{
 		"核心业务服务器-01", "192.168.1.10", "22", "linux", "server", "production",
 		"张三", "信息科技部", "high", "核心,生产", "root", "password",
-		"ReplaceWithPassword", "", "", "true", "数据库与应用服务器",
+		"ReplaceWithPassword", "", "", "true", "数据库与应用服务器", "",
 	})
 	cw.Flush()
 	w.Header().Set("Content-Type", "text/csv; charset=utf-8")

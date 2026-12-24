@@ -207,6 +207,9 @@ func sanitizeErrorString(s string) string {
 // TestConnection opens an SSH connection, runs a harmless command and reports
 // the round-trip latency. Credentials are never included in the result.
 func (s *Service) TestConnection(asset model.Asset) (message string, latency time.Duration, err error) {
+	if IsDatabaseAsset(asset) {
+		return s.testDatabaseConnection(asset)
+	}
 	if normalizeOS(asset.OS) == "windows" {
 		return testWindowsPort(asset)
 	}

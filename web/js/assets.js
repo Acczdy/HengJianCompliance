@@ -2,6 +2,8 @@
 (function () {
   const OS_MAP = [['linux', 'Linux'], ['windows', 'Windows']];
   const TYPE_MAP = [['server', '服务器'], ['database', '数据库'], ['network', '网络设备'], ['application', '应用系统'], ['terminal', '终端'], ['other', '其他']];
+  const DB_TYPE_MAP = [['mysql', 'MySQL / MariaDB'], ['postgresql', 'PostgreSQL'], ['redis', 'Redis'], ['mongodb', 'MongoDB']];
+  const DB_PORTS = { mysql: 3306, postgresql: 5432, redis: 6379, mongodb: 27017 };
   const ENV_MAP = [['production', '生产环境'], ['staging', '预发环境'], ['test', '测试环境'], ['office', '办公环境'], ['other', '其他']];
   const CRIT_MAP = [['high', '高'], ['medium', '中'], ['low', '低']];
   const STATUS_OPTIONS = ASSESSMENT_STATUSES.slice();
@@ -220,6 +222,20 @@
     return String((a && a.os) || '').toLowerCase() === 'windows';
   }
 
+  function isDatabaseAsset(a) {
+    return String((a && a.asset_type) || '').toLowerCase() === 'database';
+  }
+
+  function dbTypeLabel(a) {
+    if (!isDatabaseAsset(a)) return '';
+    return ' · ' + optLabel(DB_TYPE_MAP, a.db_type || 'mysql');
+  }
+
+  function defaultPortFor(osName, assetType, dbType) {
+    if (assetType === 'database') return DB_PORTS[dbType] || 3306;
+    return String(osName || '').toLowerCase() === 'windows' ? 3389 : 22;
+  }
+
   function isProjectBusy(pid) {
     if (!pid) return false;
     return S.items.some(a => (a.project_id || '') === pid && isAssetRunning(a));
@@ -243,14 +259,15 @@
     if (typeof App.startChatAssessment !== 'function') { toast('对话测评入口不可用', 'error'); return; }
     const valid = (ids || []).map(id => S.items.find(x => x.id === id)).filter(a => a && (a.project_id || '') === projectId);
     if (!valid.length) { toast('请选择属于当前项目的资产', 'info'); return; }
-    if (valid.some(isWindowsAsset)) {
-      if (valid.length === 1 && isWindowsAsset(valid[0])) {
+    const winHosts = valid.filter(a => isWindowsAsset(a) && !isDatabaseAsset(a));
+    if (winHosts.length) {
+      if (valid.length === 1 && winHosts.length === 1) {
         openWindowsCollectorModal(valid[0], async () => {
           try { await loadAssets(true); } catch (e) { toast(e.message || String(e), 'error'); }
           App.refreshStatus();
         });
       } else {
-        toast('Windows 资产请逐台点击行内“开始核查”完成本地采集；批量核查仅支持 Linux 资产', 'info', 5500);
+        toast('Windows 服务器请逐台点击行内“开始核查”完成本地采集；批量核查仅支持 Linux 服务器和数据库资产', 'info', 5500);
       }
       return;
     }
@@ -373,7 +390,7 @@
         </td>
         <td><span class="chip chip-project">${esc(projectNameOf(a) || '未关联项目')}</span></td>
         <td>
-          <div class="flex gap-6 wrap"><span class="badge badge-gray">${esc(optLabel(OS_MAP, a.os))}</span><span class="badge badge-gray">${esc(optLabel(TYPE_MAP, a.asset_type))}</span></div>
+          <div class="flex gap-6 wrap"><span class="badge badge-gray">${esc(optLabel(OS_MAP, a.os))}</span><span class="badge badge-gray">${esc(optLabel(TYPE_MAP, a.asset_type) + dbTypeLabel(a))}</span></div>
           <div class="cell-sub">${esc(optLabel(ENV_MAP, a.environment))}</div>
         </td>
         <td>
@@ -385,7 +402,7 @@
         <td>${countsHtml}</td>
         <td>
           <div class="table-actions asset-actions">
-            <button class="btn btn-primary btn-sm" data-act="assess" ${rowBusy ? 'disabled' : ''} title="${running ? '该资产核查进行中' : (rowBusy ? '核查正在进行中' : (isWindowsAsset(a) ? 'Windows 资产：通过 RDP 登录目标机运行只读采集脚本并导入结果' : '在 AI 助手中发起远程只读核查'))}">${running ? '<span class="spinner"></span>核查中' : '开始核查'}</button>
+            <button class="btn btn-primary btn-sm" data-act="assess" ${rowBusy ? 'disabled' : ''} title="${running ? '该资产核查进行中' : (rowBusy ? '核查正在进行中' : (isDatabaseAsset(a) ? '直接连接数据库执行只读核查' : (isWindowsAsset(a) ? 'Windows 资产：通过 RDP 登录目标机运行只读采集脚本并导入结果' : '在 AI 助手中发起远程只读核查')))}">${running ? '<span class="spinner"></span>核查中' : '开始核查'}</button>
             <button class="btn btn-ghost btn-sm" data-act="view">查看</button>
             <button class="btn btn-ghost btn-sm" data-act="edit">编辑</button>
             <button class="btn btn-ghost btn-sm" data-act="test" title="测试资产端口连通性，不执行核查">连通性测试</button>
@@ -471,7 +488,7 @@
       const pid = asset.project_id || currentProjectId();
       if (!pid) { toast('该资产未关联测评项目，无法发起测评', 'error'); return; }
       if (isAssetRunning(asset) || isProjectBusy(pid)) { toast('测评任务正在进行，请稍候', 'info'); return; }
-      if (isWindowsAsset(asset)) {
+      if (isWindowsAsset(asset) && !isDatabaseAsset(asset)) {
         openWindowsCollectorModal(asset, async () => {
           try { await loadAssets(true); } catch (e) { toast(e.message || String(e), 'error'); }
           App.refreshStatus();
@@ -504,9 +521,10 @@
       project_id: $('#am-project', root).value,
       name: $('#am-name', root).value.trim(),
       host: $('#am-host', root).value.trim(),
-      port: portRaw === '' ? 22 : Number(portRaw),
+      port: portRaw === '' ? defaultPortFor($('#am-os', root).value, $('#am-type', root).value, $('#am-dbtype', root).value) : Number(portRaw),
       os: $('#am-os', root).value,
       asset_type: $('#am-type', root).value,
+      db_type: $('#am-type', root).value === 'database' ? $('#am-dbtype', root).value : '',
       environment: $('#am-env', root).value,
       owner: $('#am-owner', root).value.trim(),
       department: $('#am-department', root).value.trim(),
@@ -550,7 +568,7 @@
             </div>
           </div>
           <div class="field full">
-            <div class="hint" style="line-height:1.8">列：资产名称、主机地址、端口、操作系统、资产类型、运行环境、负责人、所属部门、重要级别、标签、登录用户名、认证方式、密码、私钥、私钥口令、启用、描述。操作系统支持 linux/windows；认证方式支持 password/key 或 密码/私钥。</div>
+            <div class="hint" style="line-height:1.8">列：资产名称、主机地址、端口、操作系统、资产类型、运行环境、负责人、所属部门、重要级别、标签、登录用户名、认证方式、密码、私钥、私钥口令、启用、描述、数据库类型（mysql/postgresql/redis/mongodb）。操作系统支持 linux/windows；认证方式支持 password/key 或 密码/私钥。</div>
           </div>
         </div>
         <div id="imp-result" style="margin-top:10px"></div>`,
@@ -619,7 +637,7 @@
     const editing = !!existing;
     const a = existing || {
       project_id: S.filters.projectId || (S.projects[0] && S.projects[0].id) || '',
-      name: '', host: '', port: 22, os: 'linux', asset_type: 'server', environment: 'production',
+      name: '', host: '', port: 22, os: 'linux', asset_type: 'server', db_type: 'mysql', environment: 'production',
       owner: '', department: '', criticality: 'medium', tags: [], username: '', auth_type: 'password', enabled: true, description: '',
     };
     const selPid = S.projects.some(p => p.id === a.project_id) ? a.project_id : (S.filters.projectId || S.projects[0].id);
@@ -635,9 +653,10 @@
         <div class="field"><label>所属项目 <span class="req">*</span></label><select id="am-project"><option value="">请选择项目…</option>${projectOptions}</select></div>
         <div class="field"><label>资产名称 <span class="req">*</span></label><input id="am-name" type="text" value="${esc(a.name || '')}" placeholder="例如：核心业务服务器-01" /></div>
         <div class="field"><label>主机地址 / IP <span class="req">*</span></label><input id="am-host" type="text" value="${esc(a.host || '')}" placeholder="例如：192.168.1.10 或 host.example.com" /></div>
-        <div class="field"><label>操作系统</label><select id="am-os">${optionsHtml(OS_MAP, a.os || 'linux')}</select></div>
-        <div class="field"><label>端口</label><input id="am-port" type="number" min="1" max="65535" value="${Number(a.port) || (String(a.os || '').toLowerCase() === 'windows' ? 3389 : 22)}" style="max-width:140px" /><div class="hint">Linux 默认 22；Windows 默认 3389（RDP）</div></div>
         <div class="field"><label>资产类型</label><select id="am-type">${optionsHtml(TYPE_MAP, a.asset_type || 'server')}</select></div>
+        <div class="field"><label>操作系统</label><select id="am-os">${optionsHtml(OS_MAP, a.os || 'linux')}</select></div>
+        <div class="field" id="am-dbtype-wrap"><label>数据库类型</label><select id="am-dbtype">${optionsHtml(DB_TYPE_MAP, a.db_type || 'mysql')}</select></div>
+        <div class="field"><label>端口</label><input id="am-port" type="number" min="1" max="65535" value="${Number(a.port) || defaultPortFor(a.os || 'linux', a.asset_type || 'server', a.db_type || 'mysql')}" style="max-width:140px" /><div class="hint">Linux 22 · Windows 3389 · 数据库按类型匹配</div></div>
         <div class="field"><label>运行环境</label><select id="am-env">${optionsHtml(ENV_MAP, a.environment || 'production')}</select></div>
         <div class="field"><label>重要级别</label><select id="am-criticality">${optionsHtml(CRIT_MAP, a.criticality || 'medium')}</select></div>
         <div class="field"><label>负责人</label><input id="am-owner" type="text" value="${esc(a.owner || '')}" placeholder="资产责任人" /></div>
@@ -672,13 +691,25 @@
       onMount(root) {
         const portInput = $('#am-port', root);
         const osSel = $('#am-os', root);
-        const syncPortForOS = () => {
-          if (!osSel || !portInput) return;
+        const typeSel = $('#am-type', root);
+        const dbSel = $('#am-dbtype', root);
+        const dbWrap = $('#am-dbtype-wrap', root);
+        const initType = typeSel ? typeSel.value : 'server';
+        const initDb = dbSel ? dbSel.value : 'mysql';
+        let lastDefault = defaultPortFor(osSel ? osSel.value : 'linux', initType, initDb);
+        const syncAssetFields = () => {
+          const isDb = !!typeSel && typeSel.value === 'database';
+          if (dbWrap) dbWrap.classList.toggle('hidden', !isDb);
+          if (!portInput) return;
+          const nextDefault = defaultPortFor(osSel ? osSel.value : 'linux', typeSel ? typeSel.value : 'server', dbSel ? dbSel.value : 'mysql');
           const cur = Number(portInput.value || 0);
-          if (osSel.value === 'windows' && (!cur || cur === 22)) portInput.value = 3389;
-          else if (osSel.value === 'linux' && (!cur || cur === 3389)) portInput.value = 22;
+          if (!cur || cur === lastDefault) portInput.value = nextDefault;
+          lastDefault = nextDefault;
         };
-        if (osSel) osSel.onchange = syncPortForOS;
+        if (osSel) osSel.onchange = syncAssetFields;
+        if (typeSel) typeSel.onchange = syncAssetFields;
+        if (dbSel) dbSel.onchange = syncAssetFields;
+        syncAssetFields();
         const authSel = $('#am-auth', root);
         const toggleAuth = () => {
           const isPwd = authSel.value !== 'key';
@@ -865,6 +896,7 @@
       ['主机地址', `<span class="mono">${esc((a.host || '—') + (a.port ? ':' + a.port : ''))}</span>`],
       ['操作系统', esc(optLabel(OS_MAP, a.os))],
       ['资产类型', esc(optLabel(TYPE_MAP, a.asset_type))],
+      ...(isDatabaseAsset(a) ? [['数据库类型', esc(optLabel(DB_TYPE_MAP, a.db_type || 'mysql'))]] : []),
       ['运行环境', esc(optLabel(ENV_MAP, a.environment))],
       ['重要级别', critBadge(a.criticality)],
       ['负责人', esc(a.owner || '—')],

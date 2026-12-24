@@ -79,12 +79,23 @@
     sel.disabled = !!RS.projectId;
   }
 
+  function defaultTemplateForStandard(standardId) {
+    const map = {
+      'builtin-djbh-level1': 'builtin-report-djbh-level1',
+      'builtin-djbh-level2': 'builtin-report-djbh-level2',
+      'builtin-djbh-level3': 'builtin-report-djbh-level3',
+    };
+    return map[standardId] || '';
+  }
+
   function populateTemplates() {
     const sel = document.getElementById('rp-template');
     if (!sel) return;
     const templates = RS.templates || [];
     if (!RS.templateId || !templates.some(t => t.id === RS.templateId)) {
-      RS.templateId = templates.some(t => t.id === 'builtin-report-standard')
+      const levelTpl = defaultTemplateForStandard(RS.standardId);
+      if (levelTpl && templates.some(t => t.id === levelTpl)) RS.templateId = levelTpl;
+      else RS.templateId = templates.some(t => t.id === 'builtin-report-standard')
         ? 'builtin-report-standard'
         : ((templates[0] && templates[0].id) || '');
     }
@@ -555,6 +566,11 @@
     if (stdSel) stdSel.onchange = () => {
       if (RS.projectId) { stdSel.value = RS.standardId; return; }
       RS.standardId = stdSel.value;
+      const levelTpl = defaultTemplateForStandard(RS.standardId);
+      if (levelTpl && (RS.templates || []).some(t => t.id === levelTpl)) {
+        RS.templateId = levelTpl;
+        populateTemplates();
+      }
     };
     const tplSel = $('#rp-template', view);
     if (tplSel) tplSel.onchange = () => { RS.templateId = tplSel.value; };

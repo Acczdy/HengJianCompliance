@@ -27,8 +27,8 @@ const windowsCollectorFormat = "hengjian-windows-collector"
 // RunWindowsCollector evaluates locally collected Windows check output with
 // the same read-only check catalog and evaluators as SSH assessments.
 func (s *Service) RunWindowsCollector(asset model.Asset, payload WindowsCollectorResult, trigger string) (*model.AssetCheckRun, error) {
-	if normalizeOS(asset.OS) != "windows" {
-		return nil, fmt.Errorf("仅 Windows 资产支持本地采集导入")
+	if IsDatabaseAsset(asset) || normalizeOS(asset.OS) != "windows" {
+		return nil, fmt.Errorf("仅 Windows 服务器资产支持本地采集导入")
 	}
 	if strings.TrimSpace(payload.Format) != windowsCollectorFormat {
 		return nil, fmt.Errorf("不是有效的 Windows 采集结果文件（format 不匹配）")

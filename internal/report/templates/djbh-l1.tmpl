@@ -1,0 +1,86 @@
+# {{.Title}}
+
+**报告日期**：{{.ReportDate}}  
+**评估标准**：{{default "—" .StandardName}}  
+**测评等级**：第一级  
+**所属项目**：{{default "—" .ProjectName}}  
+**报告模板**：{{default "—" .TemplateName}}  
+**生成时间**：{{.GeneratedAt}}
+
+---
+
+## 一、测评概述
+
+{{.ExecutiveSummary}}
+
+{{if .ProjectDescription}}**测评对象说明**：{{.ProjectDescription}}
+
+{{end}}## 二、测评结论汇总
+
+{{.ConclusionStatsTable}}
+
+### 风险统计
+
+{{.RiskTable}}
+
+### 安全控制领域分项结果汇总
+
+{{.SummaryTable}}
+
+## 三、主要问题与整改建议
+
+### 主要问题
+
+{{.KeyFindings}}
+
+### 差距汇总
+
+{{.GapSummary}}
+
+### 整改建议
+
+{{.RecommendationSummary}}
+
+## 四、安全控制领域分项测评结果
+
+{{if .Records}}{{range .Records}}
+### {{.Clause}} {{.IndicatorTitle}}
+
+| 项目 | 内容 |
+| --- | --- |
+| 测评结论 | {{.Conclusion}} |
+| 风险等级 | {{.RiskLevel}} |
+| 更新时间 | {{default "—" .UpdatedAt}} |
+
+**测评要求**：{{default "—" .Requirement}}
+
+**测评分析**：{{default "—" .Analysis}}
+
+{{if .GapsText}}**存在问题**：
+
+{{.GapsText}}
+
+{{end}}{{if .RecommendationsText}}**整改建议**：
+
+{{.RecommendationsText}}
+
+{{end}}{{if .RecordText}}**测评记录**：
+
+{{.RecordText}}
+
+{{end}}{{if .Evidence}}**证据引用**：{{range .Evidence}}{{.Ref}} {{.Source}}{{if .Location}}（{{.Location}}）{{end}}；{{end}}
+
+{{end}}{{end}}{{else}}暂无测评记录。
+
+{{end}}
+## 五、证据附录
+
+{{.EvidenceAppendix}}
+
+## 六、测评材料清单
+
+{{.MaterialsTable}}
+
+---
+
+*本报告依据等级保护测评报告结构，由系统根据测评记录与报告模板自动生成。*
