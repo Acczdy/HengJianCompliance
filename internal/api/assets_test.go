@@ -352,3 +352,38 @@ func TestAssetsAPIAssessAndGraph(t *testing.T) {
 		t.Fatalf("project summary missing asset info: %s", raw)
 	}
 }
+
+func TestWindowsCollectorAPIScriptAndImport(t *testing.T) {
+	s, st := newTestAPIServer(t)
+	proj := &model.Project{ID: "proj-win-collector-api", Name: "Windows采集"}
+	if err := st.SaveProject(proj); err != nil {
+		t.Fatal(err)
+	}
+	a := &model.Asset{
+		ID: "asset-win-collector-api", ProjectID: proj.ID, Name: "win-01", Host: "192.168.10.5", Port: 22,
+		OS: "windows", Username: "admin", Password: "WinSecret!", Enabled: true,
+	}
+	if err := st.SaveAsset(a); err != nil {
+		t.Fatal(err)
+	}
+	if code, raw := doAPI(t, s, "GET", "/api/assets/windows-collector.ps1", nil); code != http.StatusOK || !strings.Contains(string(raw), "hengjian-windows-collector") {
+		t.Fatalf("collector script: code=%d body=%s", code, raw)
+	}
+	payload := map[string]any{
+		"format": "hengjian-windows-collector", "version": 1, "computer_name": "WIN-TEST",
+		"checks": map[string]string{
+			"win_os_info":         "Caption : Microsoft Windows Server 2022\n",
+			"win_password_policy": "Minimum password length: 12\nMaximum password age (days): 90\n",
+			"win_firewall":        "Domain True\nPrivate True\nPublic True\n",
+			"win_hotfix":          "KB5034441 1/10/2025\n",
+			"win_local_admins":    "HOST\\Administrator\n",
+		},
+	}
+	code, raw := doAPI(t, s, "POST", "/api/assets/"+a.ID+"/collector-result", payload)
+	if code != http.StatusOK || strings.Contains(string(raw), "WinSecret!") {
+		t.Fatalf("import collector result: code=%d body=%s", code, raw)
+	}
+	if !strings.Contains(string(raw), `"trigger":"local_collector"`) || !strings.Contains(string(raw), `"evidence_doc_id":"doc-`) {
+		t.Fatalf("import response missing run/evidence: %s", raw)
+	}
+}

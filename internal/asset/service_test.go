@@ -807,3 +807,48 @@ func TestWindowsRDPPortRejected(t *testing.T) {
 		t.Fatalf("windows 3389 dial error = %v", err)
 	}
 }
+
+func TestRunWindowsCollector(t *testing.T) {
+	svc, st, _ := newTestSvc(t)
+	p := mustSaveProject(t, st, &model.Project{ID: "proj-win-collector", Name: "Windows采集"})
+	a := mustSaveAsset(t, st, &model.Asset{
+		ID: "asset-win-collector", ProjectID: p.ID, Name: "win-01", Host: "192.168.10.5", Port: 3389,
+		OS: "windows", Username: "admin", Password: "WinSecret!", Enabled: true,
+	})
+	run, err := svc.RunWindowsCollector(*a, WindowsCollectorResult{
+		Format: windowsCollectorFormat, Version: 1,
+		Checks: map[string]string{
+			"win_os_info":         "Caption : Microsoft Windows Server 2022\nVersion : 10.0.20348\n",
+			"win_password_policy": "Minimum password length: 12\nMaximum password age (days): 90\nPassword history length: 5\n",
+			"win_firewall":        "Name Enabled\n---- -------\nDomain True\nPrivate True\nPublic True\n",
+			"win_hotfix":          "HotFixID InstalledOn\n-------- -----------\nKB5034441 1/10/2025\n",
+			"win_local_admins":    "HOST\\Administrator\nHOST\\ops\n",
+		},
+	}, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if run.Status != "done" || run.Trigger != "local_collector" || run.Total != 5 || run.Completed != 5 || run.Passed != 2 || run.Errors != 0 {
+		t.Fatalf("collector run wrong: %+v", run)
+	}
+	if run.EvidenceDocID == "" {
+		t.Fatalf("collector run created no evidence doc")
+	}
+	items, _ := svc.ListLedger(p.ID)
+	if len(items) != 1 || items[0].AssessmentStatus != "符合" || items[0].LastError != "" || items[0].LastRunID != run.ID {
+		t.Fatalf("ledger after collector import wrong: %+v", items)
+	}
+	if _, err := svc.RunWindowsCollector(*a, WindowsCollectorResult{Format: "bad", Checks: map[string]string{"win_os_info": "x"}}, ""); err == nil {
+		t.Fatalf("invalid collector format should fail")
+	}
+	partial, err := svc.RunWindowsCollector(*a, WindowsCollectorResult{
+		Format: windowsCollectorFormat,
+		Checks: map[string]string{"win_os_info": "Caption : Windows\n"},
+	}, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if partial.Errors != 4 || partial.Status != "done" {
+		t.Fatalf("partial collector run wrong: %+v", partial)
+	}
+}

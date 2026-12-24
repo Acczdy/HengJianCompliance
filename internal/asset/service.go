@@ -649,7 +649,11 @@ func buildEvidenceMarkdown(run *model.AssetCheckRun, view gateway.AssetView, ass
 	fmt.Fprintf(&b, "- 所属项目：%s（ID：%s）\n", run.ProjectName, run.ProjectID)
 	fmt.Fprintf(&b, "- 核查触发方式：%s\n", valueOr(run.Trigger, "manual"))
 	fmt.Fprintf(&b, "- 核查时间：%s ~ %s\n", run.StartedAt.Format(time.RFC3339), finish.Format(time.RFC3339))
-	fmt.Fprintf(&b, "- 核查方式：SSH 只读白名单检查，共 %d 项（无写操作、无任意命令执行）\n", run.Total)
+	method := "SSH 只读白名单检查"
+	if run.Trigger == "local_collector" {
+		method = "Windows 本地采集脚本（只读白名单检查）"
+	}
+	fmt.Fprintf(&b, "- 核查方式：%s，共 %d 项（无写操作、无任意命令执行）\n", method, run.Total)
 	fmt.Fprintf(&b, "- 敏感数据转换：%s\n", maskLabel)
 	fmt.Fprintf(&b, "- 综合结论：%s；风险等级：%s\n", run.Conclusion, riskLabel(run.RiskLevel))
 	fmt.Fprintf(&b, "- 统计：通过 %d 项，警告 %d 项，不符合 %d 项，执行异常 %d 项，信息 %d 项\n\n",

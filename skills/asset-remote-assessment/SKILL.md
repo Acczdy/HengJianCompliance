@@ -43,6 +43,7 @@ license: "Internal assessment workflow"
    - 阅读返回内容：综合结论（符合/部分符合/不符合/测评异常）、统计（通过/警告/不符合/执行异常/信息）、各检查项状态与脱敏摘要、`evidence_doc_id`。
    - 若返回连接失败/认证失败等“测评异常”：结合返回的 `error` 说明可能原因（主机不可达、端口错误、用户名/认证方式不匹配、私钥口令错误等），引导用户在资产核查中编辑资产并重新测试连接，不要索取凭据。用户明确发起核查时，不得因为历史失败或 last_error 未变化而拒绝调用 run_asset_assessment。
    - Windows 常见问题：端口填成 3389、未启用 OpenSSH Server、目标主机防火墙未放行 SSH、主机地址不可达。明确告诉用户应启用 OpenSSH Server 并使用实际 SSH 端口（通常 22），并确认目标主机网络可达。
+   - 若 Windows 仅开放 RDP（3389）或不方便启用 SSH：引导用户在“资产核查”或项目工作台的 Windows 资产行点击“本地采集”，下载 `windows-check-collector.ps1`，通过 RDP 在目标机以管理员 PowerShell 运行，然后上传生成的 `windows-check-result.json`；系统会用同一套只读检查项生成核查记录与证据，不依赖 SSH 或容器网络。
    - 若返回已取消：说明任务已按用户停止中止，可稍后重新发起。
 
 4. **复核与引用远程证据**

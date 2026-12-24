@@ -232,6 +232,7 @@
         <td><div class="table-actions">
           <button class="btn btn-primary btn-sm" type="button" data-ws-asset="assess" data-id="${esc(a.id)}" ${running ? 'disabled' : ''}>${running ? '<span class="spinner"></span>核查中' : '开始核查'}</button>
           <button class="btn btn-ghost btn-sm" type="button" data-ws-asset="test" data-id="${esc(a.id)}" data-perm="assets">连通性测试</button>
+          ${String(a.os || '').toLowerCase() === 'windows' ? `<button class="btn btn-ghost btn-sm" type="button" data-ws-asset="collect" data-id="${esc(a.id)}" data-perm="assets">本地采集</button>` : ''}
           <button class="btn btn-ghost btn-sm" type="button" data-ws-asset="edit" data-id="${esc(a.id)}" data-perm="assets">编辑</button>
         </div></td>
       </tr>`;
@@ -263,7 +264,7 @@
         </div>
       </div>
       <div class="table-wrap ws-asset-table-wrap"><table class="ws-asset-table">
-        <thead><tr><th style="width:32px"></th><th>资产</th><th>连接信息</th><th>核查状态</th><th style="width:230px">操作</th></tr></thead>
+        <thead><tr><th style="width:32px"></th><th>资产</th><th>连接信息</th><th>核查状态</th><th style="width:280px">操作</th></tr></thead>
         <tbody>${rows}</tbody>
       </table></div>` : `<div class="ws-empty">
         <strong>还没有服务器资产</strong>
@@ -579,6 +580,7 @@
         if (btn.dataset.wsAsset === 'test') testAssetConnection(id, btn);
         else if (btn.dataset.wsAsset === 'assess') startAssetAssessment([id]);
         else if (btn.dataset.wsAsset === 'edit' && typeof App.openAssetEditor === 'function') App.openAssetEditor(asset, () => loadWorkspace(false));
+        else if (btn.dataset.wsAsset === 'collect' && typeof App.openWindowsCollectorModal === 'function') App.openWindowsCollectorModal(asset, () => loadWorkspace(false));
       };
     });
 

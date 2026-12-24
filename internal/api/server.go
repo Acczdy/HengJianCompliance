@@ -170,6 +170,8 @@ func (s *Server) routes() {
 	mux.HandleFunc("POST /api/assets", s.handleCreateAsset)
 	mux.HandleFunc("POST /api/assets/import", s.handleImportAssets)
 	mux.HandleFunc("GET /api/assets/import-template", s.handleAssetImportTemplate)
+	mux.HandleFunc("GET /api/assets/windows-collector.ps1", s.handleWindowsCollectorScript)
+	mux.HandleFunc("POST /api/assets/{id}/collector-result", s.handleImportWindowsCollectorResult)
 	mux.HandleFunc("GET /api/assets/check-catalog", s.handleCheckCatalog)
 	mux.HandleFunc("POST /api/assets/assess", s.handleAssessAssets)
 	mux.HandleFunc("GET /api/assets/assess/status", s.handleAssessStatus)
@@ -283,6 +285,8 @@ func requiredPermissions(r *http.Request) []string {
 		return []string{auth.PermProjects}
 	case strings.HasPrefix(p, "/api/projects") && m != http.MethodGet:
 		return []string{auth.PermProjects}
+	case p == "/api/assets/windows-collector.ps1":
+		return []string{auth.PermAssets}
 	case strings.HasPrefix(p, "/api/assets") && m != http.MethodGet:
 		return []string{auth.PermAssets}
 	case strings.HasPrefix(p, "/api/evidence"):

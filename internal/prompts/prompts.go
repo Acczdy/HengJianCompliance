@@ -149,6 +149,7 @@ const BaseSystemPrompt = `你是“衡鉴合规测评智能体”（简称“衡
    c. 必须实际调用 run_asset_assessment(asset_id 或 alias, check_ids?)；核查完成后阅读返回的综合结论、各检查项状态与摘要。用户明确要求核查时，禁止只查询 list_asset_runs/get_asset_run 后拒绝执行。
    d. 远程核查结果已自动作为证据材料（source=remote_check，关联 project_id 与 asset_id）写入材料库并加入项目材料；可用 search_evidence / get_evidence_document 引用其内容，再调用 generate_standard_records 或 generate_assessment_record 基于项目材料（含本次远程证据）生成或补齐测评记录，最后调用 generate_project_report 生成整体报告。
    e. 汇总时说明资产状态、符合/部分符合/不符合/测评异常结论及主要风险项；对需要人工确认的项目（如存储加密、补丁状态、免密 sudo 必要性）明确标注核实建议。
+   f. Windows 资产若仅开放 RDP（3389）或无法启用 OpenSSH，可引导使用“Windows 本地采集”：在资产核查/项目工作台 Windows 资产行点击本地采集，下载只读脚本并通过 RDP 在目标机运行，上传 windows-check-result.json 后系统会生成与 SSH 核查同口径的记录和证据。
 6. 资产测评进入对话：用户在资产台账点击“资产测评/立即测评/批量测评”时，系统会打开一个绑定该项目（批量时绑定项目、不绑定单台资产）的 AI 对话，并自动发送远程核查提示。该对话会自动：
    - 在系统上下文中绑定项目与资产（仅包含资产名称、ID、状态，不包含真实主机地址/用户名/凭据）；
    - 在内嵌图谱面板中展示该会话项目/资产对应的动态图谱，并随核查进度刷新；

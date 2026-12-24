@@ -50,7 +50,7 @@
   }
 
   function triggerLabel(t) {
-    return ({ manual: '手动', schedule: '定时', system: '系统', api: '接口' })[t] || (t || '手动');
+    return ({ manual: '手动', schedule: '定时', system: '系统', api: '接口', local_collector: '本地采集', ai: 'AI 对话' })[t] || (t || '手动');
   }
 
   function projectNameOf(a) {
@@ -373,6 +373,7 @@
             <button class="btn btn-primary btn-sm" data-act="assess" ${rowBusy ? 'disabled' : ''} title="${running ? '该资产核查进行中' : (rowBusy ? '核查正在进行中' : '在 AI 助手中发起远程只读核查')}">${running ? '<span class="spinner"></span>核查中' : '开始核查'}</button>
             <button class="btn btn-ghost btn-sm" data-act="view">查看</button>
             <button class="btn btn-ghost btn-sm" data-act="edit">编辑</button>
+            ${String(a.os || '').toLowerCase() === 'windows' ? '<button class="btn btn-ghost btn-sm" data-act="collect" title="通过本地只读采集脚本导入结果（适合仅开放 RDP 的 Windows 资产）">本地采集</button>' : ''}
             <button class="btn btn-ghost btn-sm" data-act="test" title="仅测试 SSH 连通性，不执行核查">连通性测试</button>
             <button class="btn btn-ghost btn-sm danger-text" data-act="del" data-perm="assets">删除</button>
           </div>
@@ -461,6 +462,11 @@
       openAssetView(asset);
     } else if (act === 'edit') {
       openAssetModal(asset);
+    } else if (act === 'collect') {
+      openWindowsCollectorModal(asset, async () => {
+        try { await loadAssets(true); } catch (e) { toast(e.message || String(e), 'error'); }
+        App.refreshStatus();
+      });
     } else if (act === 'test') {
       testConnection(asset.id, btn, null);
     } else if (act === 'del') {
@@ -753,6 +759,68 @@
     }
   }
 
+  function openWindowsCollectorModal(asset, onDone) {
+    if (!asset) return;
+    openModal({
+      title: 'Windows 本地采集 · ' + (asset.name || asset.host || ''),
+      wide: true,
+      html: `
+        <div class="notice" style="margin-bottom:12px">适用于仅开放 RDP 的 Windows 资产：通过 RDP 登录目标服务器运行只读采集脚本，再上传生成的 <span class="code-inline">windows-check-result.json</span>，系统会生成核查记录并作为证据入库。</div>
+        <div class="ws-flow-guide" style="margin-bottom:12px">
+          <span><b>1</b> 下载脚本</span><i>→</i><span><b>2</b> 管理员 PowerShell 运行</span><i>→</i><span><b>3</b> 上传结果文件</span>
+        </div>
+        <div class="flex gap-8 wrap" style="align-items:center;margin-bottom:12px">
+          <a class="btn btn-sm" href="/api/assets/windows-collector.ps1" download="windows-check-collector.ps1">下载采集脚本</a>
+          <span class="hint">执行：<span class="mono">powershell -ExecutionPolicy Bypass -File .\\windows-check-collector.ps1</span></span>
+        </div>
+        <div class="field"><label>采集结果文件 <span class="req">*</span></label>
+          <div class="import-file-row">
+            <input id="wc-file" type="file" accept=".json" class="hidden" />
+            <label class="btn btn-sm" for="wc-file">选择结果文件</label>
+            <span id="wc-filename" class="hint">未选择文件</span>
+          </div>
+        </div>
+        <div id="wc-result" class="notice hidden" style="margin-top:10px"></div>`,
+      footer: `<button class="btn" id="wc-cancel" type="button">取消</button><button class="btn btn-primary" id="wc-import" type="button">导入并生成核查结果</button>`,
+      onMount(root) {
+        const cancel = $('#wc-cancel', root);
+        if (cancel) cancel.onclick = () => closeModal();
+        const fileInput = $('#wc-file', root);
+        const fileName = $('#wc-filename', root);
+        if (fileInput) fileInput.onchange = () => {
+          const f = fileInput.files && fileInput.files[0];
+          if (fileName) fileName.textContent = f ? f.name : '未选择文件';
+        };
+        const btn = $('#wc-import', root);
+        if (!btn) return;
+        btn.onclick = async () => {
+          const input = $('#wc-file', root);
+          const result = $('#wc-result', root);
+          const file = input && input.files && input.files[0];
+          if (!file) { toast('请选择采集结果 JSON 文件', 'error'); return; }
+          let payload;
+          try { payload = JSON.parse((await file.text()).replace(/^\uFEFF/, '')); }
+          catch (e) {
+            if (result) { result.className = 'notice err'; result.textContent = '采集结果文件不是有效的 JSON'; result.classList.remove('hidden'); }
+            toast('采集结果文件不是有效的 JSON', 'error');
+            return;
+          }
+          btn.disabled = true; btn.innerHTML = '<span class="spinner"></span>导入中…';
+          try {
+            const data = await api('/api/assets/' + encodeURIComponent(asset.id) + '/collector-result', { method: 'POST', body: payload });
+            closeModal();
+            toast('本地采集结果已导入并生成证据', 'success');
+            if (typeof onDone === 'function') await onDone(data);
+          } catch (err) {
+            btn.disabled = false; btn.textContent = '导入并生成核查结果';
+            if (result) { result.className = 'notice err'; result.textContent = err.message || String(err); result.classList.remove('hidden'); }
+            toast(err.message || String(err), 'error', 6000);
+          }
+        };
+      },
+    });
+  }
+
   async function deleteAsset(asset) {
     const ok = await confirmDialog('删除资产', `确定删除资产“${asset.name || asset.host}”（${connString(asset)}）吗？该资产的测评记录可能会一并删除，且不可恢复。`, '删除');
     if (!ok) return;
@@ -1001,6 +1069,7 @@
   }
 
   App.openAssetEditor = openAssetModal;
+  App.openWindowsCollectorModal = openWindowsCollectorModal;
 
   App.pages.assets = async function (view) {
     resetPageState();

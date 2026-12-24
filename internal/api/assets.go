@@ -1,10 +1,12 @@
 package api
 
 import (
+	"io"
 	"net/http"
 	"strconv"
 	"strings"
 
+	"data-security-assessor/internal/asset"
 	"data-security-assessor/internal/model"
 )
 
@@ -441,6 +443,37 @@ func (s *Server) handleTestAsset(w http.ResponseWriter, r *http.Request) {
 		resp["error"] = terr.Error()
 	}
 	writeJSON(w, http.StatusOK, resp)
+}
+
+func (s *Server) handleWindowsCollectorScript(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+	w.Header().Set("Content-Disposition", `attachment; filename="windows-check-collector.ps1"`)
+	w.WriteHeader(http.StatusOK)
+	_, _ = io.WriteString(w, asset.WindowsCollectorScript())
+}
+
+func (s *Server) handleImportWindowsCollectorResult(w http.ResponseWriter, r *http.Request) {
+	a, err := s.store.GetAsset(r.PathValue("id"))
+	if err != nil || !s.assetVisible(a, s.scope(r)) {
+		writeError(w, http.StatusNotFound, "未找到资产")
+		return
+	}
+	if strings.ToLower(strings.TrimSpace(a.OS)) != "windows" {
+		writeError(w, http.StatusBadRequest, "仅 Windows 资产支持本地采集导入")
+		return
+	}
+	var in asset.WindowsCollectorResult
+	if err := readJSONBody(r, &in); err != nil {
+		writeError(w, http.StatusBadRequest, "采集结果文件格式错误")
+		return
+	}
+	run, err := s.asset.RunWindowsCollector(*a, in, "local_collector")
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	item := s.ledgerItemForAsset(*a)
+	writeJSON(w, http.StatusOK, map[string]any{"run": run, "ledger": item, "item": item})
 }
 
 func (s *Server) handleCheckCatalog(w http.ResponseWriter, r *http.Request) {
