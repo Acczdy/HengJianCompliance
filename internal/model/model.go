@@ -237,6 +237,7 @@ type MCPServerConfig struct {
 	Args        []string          `json:"args,omitempty"`
 	Env         map[string]string `json:"env,omitempty"`
 	Enabled     bool              `json:"enabled"`
+	Builtin     bool              `json:"builtin,omitempty"`
 }
 
 type MCPToolInfo struct {

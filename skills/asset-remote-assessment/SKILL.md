@@ -45,6 +45,7 @@ license: "Internal assessment workflow"
    - 若 Linux 资产返回连接失败/认证失败等“测评异常”：结合返回的 `error` 说明可能原因（主机不可达、端口错误、用户名/认证方式不匹配、私钥口令错误等），引导用户在资产核查中编辑资产并重新测试连接，不要索取凭据。用户明确发起核查时，不得因为历史失败或 last_error 未变化而拒绝调用 run_asset_assessment。
    - Windows 服务器资产调用 `run_asset_assessment` 会返回 `needs_local_collector` 本地采集指引（不通过 SSH 执行）。应引导用户在资产核查页面点击 Windows 资产“开始核查”，按弹窗下载脚本、通过 RDP 运行并上传结果文件。
    - 数据库资产调用 `run_asset_assessment` 会直接连接数据库执行 6-7 项只读检查（版本、账号口令、监听访问、传输加密、审计、权限等）；如连接失败，根据返回错误提示核对数据库类型、端口、账号密码、远程访问授权和网络可达性，不要索取凭据。
+   - 数据库监测与分项排查优先使用内置 MCP 工具（`mcp__database__*`）：`list_database_assets` 获取数据库资产 ID，`list_database_checks` 查看检查项，`test_database_connection` 测试连接，`get_database_info` 查看版本/数据库列表/脱敏配置，`check_database_accounts` / `check_database_privileges` / `check_database_network` / `check_database_encryption` / `check_database_audit` / `check_database_security` 执行分项只读检查。MCP 工具不返回凭据、不自动保存记录；需要持久化核查记录与证据时再调用 `run_asset_assessment`。
    - 若返回已取消：说明任务已按用户停止中止，可稍后重新发起。
 
 4. **复核与引用远程证据**

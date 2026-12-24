@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"strings"
 	"syscall"
 	"time"
@@ -20,6 +21,7 @@ import (
 	"data-security-assessor/internal/asset"
 	"data-security-assessor/internal/builtin"
 	"data-security-assessor/internal/llmprov"
+	"data-security-assessor/internal/mcpdatabase"
 	"data-security-assessor/internal/mcpmanager"
 	"data-security-assessor/internal/report"
 	"data-security-assessor/internal/retrieval"
@@ -40,6 +42,7 @@ func main() {
 		dataDir     = flag.String("data", envOr("DATA_DIR", "./data"), "data directory")
 		skillsDir   = flag.String("skills", envOr("SKILLS_DIR", "./skills"), "built-in skills directory")
 		healthcheck = flag.Bool("healthcheck", false, "check local health endpoint and exit")
+		mcpMode     = flag.String("mcp", "", "run built-in stdio MCP server: database")
 	)
 	flag.Parse()
 
@@ -53,12 +56,28 @@ func main() {
 		os.Exit(0)
 	}
 
+	if mode := strings.ToLower(strings.TrimSpace(*mcpMode)); mode != "" {
+		switch mode {
+		case "database":
+			if err := mcpdatabase.RunStdio(context.Background(), *dataDir); err != nil {
+				log.Fatalf("database mcp server failed: %v", err)
+			}
+			return
+		default:
+			log.Fatalf("unsupported built-in MCP server: %s", mode)
+		}
+	}
+
 	if err := run(*port, *dataDir, *skillsDir); err != nil {
 		log.Fatalf("startup failed: %v", err)
 	}
 }
 
 func run(port, dataDir, skillsDir string) error {
+	absData, absErr := filepath.Abs(dataDir)
+	if absErr == nil {
+		dataDir = absData
+	}
 	st, err := store.New(dataDir)
 	if err != nil {
 		return fmt.Errorf("init store: %w", err)
@@ -86,6 +105,11 @@ func run(port, dataDir, skillsDir string) error {
 		return fmt.Errorf("init skills: %w", err)
 	}
 	mc := mcpmanager.New(st)
+	if exe, exeErr := os.Executable(); exeErr == nil {
+		if seedErr := mcpmanager.EnsureBuiltinDatabaseServer(st, exe, dataDir); seedErr != nil {
+			log.Printf("warning: seed builtin database mcp: %v", seedErr)
+		}
+	}
 	initCtx, initCancel := context.WithTimeout(context.Background(), 40*time.Second)
 	if err := mc.Reload(initCtx); err != nil {
 		log.Printf("warning: load MCP servers: %v", err)

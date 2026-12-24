@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"sort"
+	"strings"
 	"sync"
 	"time"
 
@@ -13,6 +14,47 @@ import (
 	"data-security-assessor/internal/model"
 	"data-security-assessor/internal/store"
 )
+
+const BuiltinDatabaseServerID = "builtin-database-tools"
+
+// EnsureBuiltinDatabaseServer registers the container-local database MCP
+// server (same binary, -mcp=database) while preserving the user's enabled state.
+func EnsureBuiltinDatabaseServer(st *store.Store, executable, dataDir string) error {
+	if st == nil {
+		return nil
+	}
+	executable = strings.TrimSpace(executable)
+	if executable == "" {
+		return nil
+	}
+	configs, err := st.ListMCP()
+	if err != nil {
+		return err
+	}
+	args := []string{"-mcp=database", "-data=" + dataDir}
+	for _, cfg := range configs {
+		if cfg.ID != BuiltinDatabaseServerID {
+			continue
+		}
+		cfg.Name = "database"
+		cfg.Description = "内置数据库直连 MCP 工具（容器本地服务端，只读检查 MySQL/MariaDB、PostgreSQL、Redis、MongoDB）"
+		cfg.Command = executable
+		cfg.Args = args
+		cfg.Builtin = true
+		return st.SaveMCP(&cfg)
+	}
+	cfg := &model.MCPServerConfig{
+		ID:          BuiltinDatabaseServerID,
+		Name:        "database",
+		Description: "内置数据库直连 MCP 工具（容器本地服务端，只读检查 MySQL/MariaDB、PostgreSQL、Redis、MongoDB）",
+		Command:     executable,
+		Args:        args,
+		Env:         map[string]string{},
+		Enabled:     true,
+		Builtin:     true,
+	}
+	return st.SaveMCP(cfg)
+}
 
 type runningServer struct {
 	client *mcp.Client

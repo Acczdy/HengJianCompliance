@@ -34,6 +34,7 @@ type dbFacts struct {
 	DBType     string
 	Version    string
 	Vars       map[string]string
+	Databases  []string
 	Users      []dbUser
 	PgHBA      []string
 	PgRoles    []string
@@ -854,6 +855,17 @@ func collectMySQLFacts(ctx context.Context, asset model.Asset, addr string) (*db
 			}
 		}
 	}
+	if rows, err := db.QueryContext(ctx, "SHOW DATABASES"); err == nil {
+		for rows.Next() {
+			var name sql.NullString
+			if err := rows.Scan(&name); err == nil && strings.TrimSpace(name.String) != "" && len(f.Databases) < 100 {
+				f.Databases = append(f.Databases, name.String)
+			}
+		}
+		_ = rows.Close()
+	} else {
+		f.Errors["databases"] = safeErr(err)
+	}
 	if rows, err := db.QueryContext(ctx, "SELECT user, host, IF(authentication_string IS NULL OR authentication_string = '', 'empty', 'set') FROM mysql.user"); err == nil {
 		for rows.Next() {
 			var u dbUser
@@ -931,6 +943,17 @@ func collectPostgresFacts(ctx context.Context, asset model.Asset, addr string) (
 	} else {
 		f.Errors["roles"] = safeErr(err)
 	}
+	if rows, err := db.QueryContext(ctx, "SELECT datname FROM pg_database WHERE datistemplate = false ORDER BY datname"); err == nil {
+		for rows.Next() {
+			var name string
+			if err := rows.Scan(&name); err == nil && len(f.Databases) < 100 {
+				f.Databases = append(f.Databases, name)
+			}
+		}
+		_ = rows.Close()
+	} else {
+		f.Errors["databases"] = safeErr(err)
+	}
 	return f, nil
 }
 
@@ -977,6 +1000,14 @@ func collectRedisFacts(ctx context.Context, asset model.Asset, addr string) (*db
 		f.RedisACL = acl
 	} else {
 		f.Errors["acl"] = safeErr(err)
+	}
+	if info, err := client.Info(ctx, "keyspace").Result(); err == nil {
+		for _, line := range strings.Split(info, "\n") {
+			line = strings.TrimSpace(line)
+			if strings.HasPrefix(line, "db") && strings.Contains(line, ":") {
+				f.Databases = append(f.Databases, line[:strings.Index(line, ":")])
+			}
+		}
 	}
 	return f, nil
 }
@@ -1046,6 +1077,20 @@ func collectMongoFacts(ctx context.Context, asset model.Asset, addr string) (*db
 	} else {
 		f.Errors["users"] = safeErr(err)
 	}
+	var dbs bson.M
+	if err := db.RunCommand(ctx, bson.D{{Key: "listDatabases", Value: 1}}).Decode(&dbs); err == nil {
+		if arr, ok := dbs["databases"].(bson.A); ok {
+			for _, item := range arr {
+				if m, ok := item.(bson.M); ok {
+					if name, ok := m["name"].(string); ok && len(f.Databases) < 100 {
+						f.Databases = append(f.Databases, name)
+					}
+				}
+			}
+		}
+	} else {
+		f.Errors["databases"] = safeErr(err)
+	}
 	return f, nil
 }
 
@@ -1101,6 +1146,172 @@ func flattenMongoOpts(f *dbFacts, opts bson.M) {
 			f.Vars["auditlog.path"] = fmt.Sprint(v)
 		}
 	}
+}
+
+type DBCheckOutcome struct {
+	CheckID      string `json:"check_id"`
+	Title        string `json:"title"`
+	Category     string `json:"category"`
+	StandardHint string `json:"standard_hint,omitempty"`
+	RiskLevel    string `json:"risk_level"`
+	Status       string `json:"status"`
+	Summary      string `json:"summary"`
+}
+
+type DatabaseInspection struct {
+	AssetID   string            `json:"asset_id"`
+	AssetName string            `json:"asset_name"`
+	DBType    string            `json:"db_type"`
+	Version   string            `json:"version,omitempty"`
+	Databases []string          `json:"databases,omitempty"`
+	Settings  map[string]string `json:"settings,omitempty"`
+	Checks    []DBCheckOutcome  `json:"checks,omitempty"`
+	Errors    map[string]string `json:"errors,omitempty"`
+}
+
+// DatabaseCheckIDsForGroup returns the check IDs for a named inspection group.
+// Groups: accounts, privileges, network, encryption, audit, all.
+func DatabaseCheckIDsForGroup(dbType, group string) []string {
+	norm, _ := NormalizeDBType(dbType)
+	g := strings.ToLower(strings.TrimSpace(group))
+	if g == "" || g == "all" {
+		specs := databaseSpecsFor(norm)
+		out := make([]string, 0, len(specs))
+		for _, spec := range specs {
+			out = append(out, spec.def.ID)
+		}
+		return out
+	}
+	groups := map[string]map[string][]string{
+		"mysql": {
+			"accounts":   {"mysql_accounts"},
+			"privileges": {"mysql_accounts", "mysql_file_privileges"},
+			"network":    {"mysql_network"},
+			"encryption": {"mysql_tls"},
+			"audit":      {"mysql_audit"},
+		},
+		"postgresql": {
+			"accounts":   {"postgres_auth"},
+			"privileges": {"postgres_auth", "postgres_roles"},
+			"network":    {"postgres_network"},
+			"encryption": {"postgres_tls"},
+			"audit":      {"postgres_audit"},
+		},
+		"redis": {
+			"accounts":   {"redis_auth"},
+			"privileges": {"redis_auth"},
+			"network":    {"redis_exposure"},
+			"encryption": {"redis_tls"},
+			"audit":      {"redis_persistence"},
+		},
+		"mongodb": {
+			"accounts":   {"mongodb_auth"},
+			"privileges": {"mongodb_auth", "mongodb_users"},
+			"network":    {"mongodb_network"},
+			"encryption": {"mongodb_tls"},
+			"audit":      {"mongodb_audit"},
+		},
+	}
+	if ids, ok := groups[norm][g]; ok {
+		return append([]string{}, ids...)
+	}
+	return nil
+}
+
+func databaseSafeSettings(f *dbFacts) map[string]string {
+	out := map[string]string{}
+	if f == nil {
+		return out
+	}
+	copyKeys := func(keys ...string) {
+		for _, k := range keys {
+			if v, ok := f.Vars[strings.ToLower(k)]; ok {
+				out[k] = v
+			}
+		}
+	}
+	switch f.DBType {
+	case "mysql":
+		copyKeys("bind_address", "skip_networking", "local_infile", "secure_file_priv", "sql_mode", "have_ssl", "tls_version", "require_secure_transport", "general_log", "slow_query_log", "log_bin", "validate_password.policy", "validate_password.length", "validate_password_policy", "validate_password_length", "audit_log_policy", "audit_log_file")
+	case "postgresql":
+		copyKeys("listen_addresses", "ssl", "password_encryption", "log_connections", "log_disconnections", "log_statement", "logging_collector", "log_destination")
+	case "redis":
+		copyKeys("protected-mode", "bind", "port", "tls-port", "tls-cert-file", "appendonly", "save", "maxmemory", "maxmemory-policy")
+		if v, ok := f.Vars["requirepass"]; ok {
+			out["requirepass_configured"] = strconv.FormatBool(strings.TrimSpace(v) != "")
+		} else {
+			out["requirepass_configured"] = "unknown"
+		}
+		out["acl_entry_count"] = strconv.Itoa(len(f.RedisACL))
+	case "mongodb":
+		copyKeys("security.authorization", "net.bindip", "net.tls.mode", "net.ssl.mode", "auditlog.destination", "auditlog.path", "connection.authenticatedusers")
+	}
+	return out
+}
+
+// InspectDatabase connects read-only and returns version, databases, safe
+// security settings, and selected check outcomes without persisting anything.
+func (s *Service) InspectDatabase(ctx context.Context, asset model.Asset, checkIDs []string) (*DatabaseInspection, error) {
+	return s.inspectDatabase(ctx, asset, checkIDs, len(checkIDs) == 0)
+}
+
+// DatabaseOverview returns connection/inventory information without running checks.
+func (s *Service) DatabaseOverview(ctx context.Context, asset model.Asset) (*DatabaseInspection, error) {
+	return s.inspectDatabase(ctx, asset, nil, false)
+}
+
+func (s *Service) inspectDatabase(ctx context.Context, asset model.Asset, checkIDs []string, includeAllChecks bool) (*DatabaseInspection, error) {
+	if !IsDatabaseAsset(asset) {
+		return nil, fmt.Errorf("资产不是数据库类型")
+	}
+	facts, err := collectDatabaseFacts(ctx, asset)
+	if err != nil {
+		return nil, err
+	}
+	policy := s.resolvePolicy(asset.ProjectID, nil)
+	mask := func(text string) string {
+		if text == "" {
+			return ""
+		}
+		if s.gw != nil && policy.Enabled {
+			out, _ := s.gw.MaskText(text, &asset, policy)
+			return out
+		}
+		return sensitive.MaskText(text)
+	}
+	var specs []dbCheckSpec
+	if includeAllChecks {
+		specs = resolveDBChecks(asset.DBType, nil)
+	} else if len(checkIDs) > 0 {
+		specs = resolveDBChecks(asset.DBType, checkIDs)
+	}
+	out := &DatabaseInspection{
+		AssetID:   asset.ID,
+		AssetName: asset.Name,
+		DBType:    facts.DBType,
+		Version:   mask(facts.Version),
+		Databases: append([]string{}, facts.Databases...),
+		Settings:  databaseSafeSettings(facts),
+		Errors:    map[string]string{},
+	}
+	for k, v := range facts.Errors {
+		if strings.TrimSpace(v) != "" {
+			out.Errors[k] = mask(v)
+		}
+	}
+	for _, spec := range specs {
+		status, summary := spec.eval(facts)
+		out.Checks = append(out.Checks, DBCheckOutcome{
+			CheckID:      spec.def.ID,
+			Title:        spec.def.Title,
+			Category:     spec.def.Category,
+			StandardHint: spec.def.StandardHint,
+			RiskLevel:    spec.def.RiskLevel,
+			Status:       normalizeResultStatus(status),
+			Summary:      mask(summary),
+		})
+	}
+	return out, nil
 }
 
 func (s *Service) testDatabaseConnection(asset model.Asset) (string, time.Duration, error) {

@@ -13,6 +13,7 @@ import (
 	"github.com/Autumn-27/norma/memory"
 
 	"data-security-assessor/internal/llmprov"
+	"data-security-assessor/internal/mcpmanager"
 	"data-security-assessor/internal/model"
 )
 
@@ -288,6 +289,9 @@ func (s *Server) handleSaveMCP(w http.ResponseWriter, r *http.Request) {
 	if id := r.PathValue("id"); id != "" {
 		cfg.ID = id
 	}
+	if cfg.ID == mcpmanager.BuiltinDatabaseServerID {
+		cfg.Builtin = true
+	}
 	cfg.Name = strings.TrimSpace(cfg.Name)
 	cfg.Command = strings.TrimSpace(cfg.Command)
 	if cfg.Name == "" {
@@ -314,6 +318,10 @@ func (s *Server) handleSaveMCP(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) handleDeleteMCP(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
+	if id == mcpmanager.BuiltinDatabaseServerID {
+		writeError(w, http.StatusBadRequest, "内置数据库 MCP 服务不可删除，可停用或编辑")
+		return
+	}
 	if err := s.store.DeleteMCP(id); err != nil {
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
