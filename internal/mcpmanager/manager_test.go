@@ -15,7 +15,7 @@ func TestEnsureBuiltinDatabaseServer(t *testing.T) {
 		t.Fatal(err)
 	}
 	list, err := st.ListMCP()
-	if err != nil || len(list) != 1 {
+	if err != nil || len(list) != 2 {
 		t.Fatalf("list after seed: %+v err=%v", list, err)
 	}
 	cfg := list[0]
@@ -32,7 +32,7 @@ func TestEnsureBuiltinDatabaseServer(t *testing.T) {
 	}
 	list, _ = st.ListMCP()
 	cfg = list[0]
-	if cfg.Enabled || cfg.Command != "/new/data-assess" || cfg.Args[1] != "-data=/new/data" {
+	if cfg.Enabled || cfg.Command != "/new/data-assess" || cfg.Args[0] != "-mcp=database" {
 		t.Fatalf("builtin config update wrong: %+v", cfg)
 	}
 }

@@ -23,6 +23,7 @@ import (
 	"data-security-assessor/internal/llmprov"
 	"data-security-assessor/internal/mcpdatabase"
 	"data-security-assessor/internal/mcpmanager"
+	"data-security-assessor/internal/mcpsystem"
 	"data-security-assessor/internal/report"
 	"data-security-assessor/internal/retrieval"
 	"data-security-assessor/internal/skills"
@@ -61,6 +62,11 @@ func main() {
 		case "database":
 			if err := mcpdatabase.RunStdio(context.Background(), *dataDir); err != nil {
 				log.Fatalf("database mcp server failed: %v", err)
+			}
+			return
+		case "system":
+			if err := mcpsystem.RunStdio(context.Background(), *dataDir); err != nil {
+				log.Fatalf("system mcp server failed: %v", err)
 			}
 			return
 		default:

@@ -16,6 +16,7 @@ import (
 )
 
 const BuiltinDatabaseServerID = "builtin-database-tools"
+const BuiltinSystemServerID = "builtin-system-tools"
 
 // EnsureBuiltinDatabaseServer registers the container-local database MCP
 // server (same binary, -mcp=database) while preserving the user's enabled state.
@@ -31,29 +32,58 @@ func EnsureBuiltinDatabaseServer(st *store.Store, executable, dataDir string) er
 	if err != nil {
 		return err
 	}
-	args := []string{"-mcp=database", "-data=" + dataDir}
+	argsDB := []string{"-mcp=database", "-data=" + dataDir}
+	argsSys := []string{"-mcp=system", "-data=" + dataDir}
+	var foundDB, foundSys bool
 	for _, cfg := range configs {
-		if cfg.ID != BuiltinDatabaseServerID {
-			continue
+		switch cfg.ID {
+		case BuiltinDatabaseServerID:
+			cfg.Name = "database"
+			cfg.Description = "内置数据库直连 MCP 工具（容器本地服务端，只读检查 MySQL/MariaDB、PostgreSQL、Redis、MongoDB）"
+			cfg.Command = executable
+			cfg.Args = argsDB
+			cfg.Builtin = true
+			foundDB = true
+			if err := st.SaveMCP(&cfg); err != nil {
+				return err
+			}
+		case BuiltinSystemServerID:
+			cfg.Name = "system"
+			cfg.Description = "内置系统总览与资产台账 MCP 工具（容器本地服务端，只读）"
+			cfg.Command = executable
+			cfg.Args = argsSys
+			cfg.Builtin = true
+			foundSys = true
+			if err := st.SaveMCP(&cfg); err != nil {
+				return err
+			}
 		}
-		cfg.Name = "database"
-		cfg.Description = "内置数据库直连 MCP 工具（容器本地服务端，只读检查 MySQL/MariaDB、PostgreSQL、Redis、MongoDB）"
-		cfg.Command = executable
-		cfg.Args = args
-		cfg.Builtin = true
-		return st.SaveMCP(&cfg)
 	}
-	cfg := &model.MCPServerConfig{
-		ID:          BuiltinDatabaseServerID,
-		Name:        "database",
-		Description: "内置数据库直连 MCP 工具（容器本地服务端，只读检查 MySQL/MariaDB、PostgreSQL、Redis、MongoDB）",
-		Command:     executable,
-		Args:        args,
-		Env:         map[string]string{},
-		Enabled:     true,
-		Builtin:     true,
+	if !foundDB {
+		cfgDB := &model.MCPServerConfig{
+			ID:          BuiltinDatabaseServerID,
+			Name:        "database",
+			Description: "内置数据库直连 MCP 工具（容器本地服务端，只读检查 MySQL/MariaDB、PostgreSQL、Redis、MongoDB）",
+			Command:     executable,
+			Args:        argsDB,
+			Env:         map[string]string{},
+			Enabled:     true,
+			Builtin:     true,
+		}
+		if err := st.SaveMCP(cfgDB); err != nil {
+			return err
+		}
 	}
-	return st.SaveMCP(cfg)
+	if !foundSys {
+		cfgSys := &model.MCPServerConfig{
+			ID: BuiltinSystemServerID, Name: "system",
+			Description: "内置系统总览与资产台账 MCP 工具（容器本地服务端，只读）",
+			Command:     executable, Args: argsSys, Env: map[string]string{},
+			Enabled: true, Builtin: true,
+		}
+		return st.SaveMCP(cfgSys)
+	}
+	return nil
 }
 
 type runningServer struct {
