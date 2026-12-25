@@ -36,7 +36,7 @@ func TestBuildSystemPromptAppendsAgentProfile(t *testing.T) {
 		"id=general",
 		"data-security-assessment",
 		"djbh-assessment",
-		"关联 MCP 服务：database、demo",
+		"关联 MCP 服务：database、host、system、demo",
 		"推荐标准类型：国家标准、行业标准、法律法规、自定义标准",
 		"梳理当前项目测评范围与进度",
 		"Skill 工具",

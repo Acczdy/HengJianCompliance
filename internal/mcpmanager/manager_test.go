@@ -15,7 +15,7 @@ func TestEnsureBuiltinDatabaseServer(t *testing.T) {
 		t.Fatal(err)
 	}
 	list, err := st.ListMCP()
-	if err != nil || len(list) != 2 {
+	if err != nil || len(list) != 3 {
 		t.Fatalf("list after seed: %+v err=%v", list, err)
 	}
 	cfg := list[0]

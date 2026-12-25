@@ -318,7 +318,7 @@ func (s *Server) handleSaveMCP(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) handleDeleteMCP(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
-	if id == mcpmanager.BuiltinDatabaseServerID || id == mcpmanager.BuiltinSystemServerID {
+	if id == mcpmanager.BuiltinDatabaseServerID || id == mcpmanager.BuiltinSystemServerID || id == mcpmanager.BuiltinHostServerID {
 		writeError(w, http.StatusBadRequest, "内置 MCP 服务不可删除，可停用或编辑")
 		return
 	}
