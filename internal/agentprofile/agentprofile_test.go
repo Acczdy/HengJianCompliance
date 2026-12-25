@@ -45,10 +45,10 @@ func TestBuiltinProfiles(t *testing.T) {
 	if err != nil || general.ID != "general" {
 		t.Fatalf("Get(empty) = %+v, err=%v", general, err)
 	}
-	if len(general.SkillIDs) != 9 || len(general.StandardTypes) != 4 {
+	if len(general.SkillIDs) != 10 || len(general.StandardTypes) != 4 {
 		t.Fatalf("general profile wrong: %+v", general)
 	}
-	if got := strings.Join(general.SkillIDs, ","); got != "data-security-assessment,djbh-assessment,data-security-law-compliance,cybersecurity-law-compliance,data-classification-grading,crypto-application-assessment,evidence-mapping,assessment-record-writing,report-generation" {
+	if got := strings.Join(general.SkillIDs, ","); got != "data-security-assessment,djbh-assessment,data-security-law-compliance,cybersecurity-law-compliance,data-classification-grading,crypto-application-assessment,evidence-mapping,assessment-record-writing,report-generation,mcp-tools" {
 		t.Fatalf("general skills = %s", got)
 	}
 	legal, err := svc.Get("legal-compliance")
@@ -56,7 +56,7 @@ func TestBuiltinProfiles(t *testing.T) {
 		t.Fatalf("legal-compliance profile wrong: %+v err=%v", legal, err)
 	}
 	gov, err := svc.Get("data-governance")
-	if err != nil || !gov.Builtin || gov.Icon != "layers" || len(gov.SkillIDs) != 6 {
+	if err != nil || !gov.Builtin || gov.Icon != "layers" || len(gov.SkillIDs) != 7 {
 		t.Fatalf("data-governance profile wrong: %+v err=%v", gov, err)
 	}
 	reportWriter, err := svc.Get("report-writer")

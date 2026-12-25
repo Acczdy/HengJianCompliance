@@ -41,14 +41,16 @@
       const status = cfg.running ? `<span class="badge badge-green"><span class="badge-dot"></span>运行中</span>`
         : cfg.error ? `<span class="badge badge-red">启动失败</span>`
         : cfg.enabled ? `<span class="badge badge-yellow">未启动</span>` : `<span class="badge badge-gray">已停用</span>`;
-      const tools = (cfg.tools || []).length ? `<div class="mcp-tools">${cfg.tools.map(t => `<div class="mcp-tool"><strong>${esc(t.name)}</strong><div class="muted">${esc(t.description || '')}</div></div>`).join('')}</div>` : '';
+      const toolCount = (cfg.tools || []).length;
+      const tools = toolCount ? `<details class="mcp-tools-fold"><summary>工具列表（${toolCount}）</summary><div class="mcp-tools">${cfg.tools.map(t => `<div class="mcp-tool"><strong>${esc(t.name)}</strong><div class="muted">${esc(t.description || '')}</div></div>`).join('')}</div></details>` : '';
       const error = cfg.error ? `<div class="mcp-error">${esc(cfg.error)}</div>` : '';
+      const cmd = configToText(cfg);
       return `<div class="card mcp-card">
         <div class="mcp-top">
           <div><div class="mcp-name">${esc(cfg.name)} ${cfg.builtin ? '<span class="badge badge-blue">内置</span>' : ''}</div><div class="hint">${esc(cfg.description || 'stdio MCP 服务')}</div></div>
           ${status}
         </div>
-        <div class="mcp-cmd">${esc(configToText(cfg))}</div>
+        <div class="mcp-cmd" title="${esc(cmd)}">${esc(cmd)}</div>
         ${cfg.env && Object.keys(cfg.env).length ? `<div class="hint">环境变量：${esc(Object.keys(cfg.env).join(', '))}</div>` : ''}
         ${error}
         ${tools}
@@ -197,7 +199,7 @@
           <button class="btn btn-primary" id="mcp-add">+ 添加 MCP 服务</button>
         </div>
       </div>
-      <div class="notice" style="margin-bottom:14px">MCP 服务由后端以子进程方式启动，工具自动注册为 <span class="code-inline">mcp__&lt;server&gt;__&lt;tool&gt;</span>。内置 <span class="code-inline">database</span> 服务提供数据库只读检查工具，<span class="code-inline">host</span> 服务提供 Linux 主机分项只读检查工具，<span class="code-inline">system</span> 服务提供系统总览与资产台账工具；另可用 <span class="code-inline">/app/mcp-demo</span> 体验演示工具。</div>
+      <div class="notice" style="margin-bottom:14px">MCP 服务以子进程运行，工具自动注册为 <span class="code-inline">mcp__&lt;server&gt;__&lt;tool&gt;</span>；内置 <span class="code-inline">database</span> / <span class="code-inline">host</span> / <span class="code-inline">system</span> 服务开箱即用。</div>
       <div class="card-grid" id="mcp-grid"></div>`;
     $('#mcp-add', view).onclick = () => openMCPModal(null);
     $('#mcp-reload', view).onclick = async () => {
