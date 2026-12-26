@@ -77,7 +77,7 @@ license: "Internal assessment workflow"
 ## 技能路由
 根据任务阶段加载对应技能，不要只停留在“生成记录/出报告”：
 - 项目启动、定级备案、范围与方案、资料清单 → `assessment-preparation`
-- 现场访谈、配置核查、工具测试、证据采集 → `onsite-assessment`
+- 现场访谈提纲、访谈记录整理、证据核对（不代替现场访谈） → `onsite-assessment`
 - 整改建议、整改台账、复测闭环 → `rectification-retest`
 - 记录/报告一致性、覆盖率、质量复核 → `assessment-qa-review`
 - 数据出境场景与合规 → `data-export-assessment`
