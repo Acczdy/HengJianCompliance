@@ -24,7 +24,7 @@ license: "Internal assessment workflow"
    - `TraceEnable Off`；访问/错误日志开启并保护；TLS 协议与 cipher 配置；避免以 root 运行。
 4. **Tomcat/Java 应用服务器**
    - 删除或限制 `manager`、`host-manager`、`docs`、`examples`；禁用或限制 AJP 连接器；
-   - 修改默认 shutdown 端口/口令；非 root 运行；检查 JVM/应用日志和错误页；核查 manager 弱口令和远程部署权限。
+   - 核查是否已修改默认 shutdown 端口/口令、是否非 root 运行；检查 JVM/应用日志和错误页；核查 manager 弱口令和远程部署权限。
 5. **IIS（Windows）**
    - 检查目录浏览、详细错误页、默认文档、IIS 版本/补丁、日志、TLS、应用程序池身份和最小权限；
    - 结合 Windows 本地采集和 MCP host/system 资产信息，不凭猜测判断。
