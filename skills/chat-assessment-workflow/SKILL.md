@@ -73,3 +73,17 @@ license: "Internal assessment workflow"
 - 禁止在任务未完成时无故停止。
 - 禁止要求用户重复上传已绑定到会话的材料。
 - 禁止把工具返回的原始大段内容不加提炼地直接倾倒给用户。
+
+## 技能路由
+根据任务阶段加载对应技能，不要只停留在“生成记录/出报告”：
+- 项目启动、定级备案、范围与方案、资料清单 → `assessment-preparation`
+- 现场访谈、配置核查、工具测试、证据采集 → `onsite-assessment`
+- 整改建议、整改台账、复测闭环 → `rectification-retest`
+- 记录/报告一致性、覆盖率、质量复核 → `assessment-qa-review`
+- 数据出境场景与合规 → `data-export-assessment`
+- 个人信息保护影响评估（PIA） → `pipl-impact-assessment`
+- 数据库连接与数据库安全监测 → `database-security-assessment`（配合 `mcp__database__*`）
+- 中间件/Web 服务器安全 → `middleware-security-assessment`
+- 云平台、容器、Kubernetes → `cloud-security-assessment`
+- 漏洞扫描、基线扫描、渗透测试结果分析 → `vulnerability-baseline-analysis`
+- 内置 MCP 工具使用 → `mcp-tools`

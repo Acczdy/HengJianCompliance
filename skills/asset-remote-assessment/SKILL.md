@@ -26,6 +26,16 @@ license: "Internal assessment workflow"
 - 同步 `run_asset_assessment` 执行期间，资产核查状态、系统上下文与图谱会实时显示“测评中”、当前检查项与活动节点；用户点击停止时，请求应快速取消并以“已取消（用户停止）”记录。
 - 工具调用与脱敏事件自动写入审计（系统设置 → 审计统计），包括来源 `llm_request`、`tool:<工具名>`、`evidence_prompt`、`remote_check`；回答合规留痕类问题时说明入口，不要编造统计数字。
 
+## 按专项加载技能
+- 数据库安全专项：加载 `database-security-assessment`（配合 `mcp__database__*` 工具）
+- 中间件安全专项：加载 `middleware-security-assessment`
+- 云/容器/Kubernetes：加载 `cloud-security-assessment`
+- 漏洞/基线扫描结果：加载 `vulnerability-baseline-analysis`
+- 测评方案与准备：加载 `assessment-preparation`
+- 现场访谈与取证：加载 `onsite-assessment`
+- 整改复测：加载 `rectification-retest`
+- 质量复核：加载 `assessment-qa-review`
+
 ## 工作步骤
 
 1. **确认项目与资产**

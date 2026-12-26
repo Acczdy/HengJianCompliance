@@ -32,6 +32,14 @@ license: "Internal assessment workflow"
 - 涉及密码应用要求时，可结合内置“信息系统密码应用基本要求（GB/T 39786-2021）”核查物理和环境、网络和通信、设备和计算、应用和数据安全、密钥管理及密评整改；不要在等保记录中直接改写密码标准原文。
 - 若用户同时要求等保合规与法规合规，先完成项目绑定等级的等保指标记录，再按需对法规指标包生成独立记录，最后在整体报告中分别列示依据与结论。
 
+## 完整项目流程
+- 方案与准备：`assessment-preparation`
+- 现场访谈、配置核查与取证：`onsite-assessment`
+- 数据库/中间件/云与容器专项：`database-security-assessment`、`middleware-security-assessment`、`cloud-security-assessment`
+- 漏洞与基线结果分析：`vulnerability-baseline-analysis`
+- 整改跟踪与复测：`rectification-retest`
+- 记录/报告质量复核：`assessment-qa-review`
+
 ## 执行步骤
 
 1. **确认标准与范围**

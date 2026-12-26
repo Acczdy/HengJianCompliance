@@ -45,18 +45,18 @@ func TestBuiltinProfiles(t *testing.T) {
 	if err != nil || general.ID != "general" {
 		t.Fatalf("Get(empty) = %+v, err=%v", general, err)
 	}
-	if len(general.SkillIDs) != 10 || len(general.StandardTypes) != 4 {
+	if len(general.SkillIDs) != 20 || len(general.StandardTypes) != 4 {
 		t.Fatalf("general profile wrong: %+v", general)
 	}
-	if got := strings.Join(general.SkillIDs, ","); got != "data-security-assessment,djbh-assessment,data-security-law-compliance,cybersecurity-law-compliance,data-classification-grading,crypto-application-assessment,evidence-mapping,assessment-record-writing,report-generation,mcp-tools" {
+	if got := strings.Join(general.SkillIDs, ","); got != "data-security-assessment,djbh-assessment,data-security-law-compliance,cybersecurity-law-compliance,data-classification-grading,crypto-application-assessment,evidence-mapping,assessment-record-writing,report-generation,mcp-tools,assessment-preparation,onsite-assessment,rectification-retest,assessment-qa-review,data-export-assessment,pipl-impact-assessment,database-security-assessment,middleware-security-assessment,cloud-security-assessment,vulnerability-baseline-analysis" {
 		t.Fatalf("general skills = %s", got)
 	}
 	legal, err := svc.Get("legal-compliance")
-	if err != nil || !legal.Builtin || legal.Icon != "scale" || len(legal.SkillIDs) != 6 {
+	if err != nil || !legal.Builtin || legal.Icon != "scale" || len(legal.SkillIDs) != 8 {
 		t.Fatalf("legal-compliance profile wrong: %+v err=%v", legal, err)
 	}
 	gov, err := svc.Get("data-governance")
-	if err != nil || !gov.Builtin || gov.Icon != "layers" || len(gov.SkillIDs) != 7 {
+	if err != nil || !gov.Builtin || gov.Icon != "layers" || len(gov.SkillIDs) != 10 {
 		t.Fatalf("data-governance profile wrong: %+v err=%v", gov, err)
 	}
 	reportWriter, err := svc.Get("report-writer")
