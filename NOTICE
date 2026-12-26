@@ -7,4 +7,10 @@ MITNC-1.1 terms (see LICENSE-MITNC-1.1).
 MITNC-1.1 additional terms adapted from the MIT + No Capture License,
 Copyright (c) 2026 The Shop, https://github.com/the-shop/mitnc
 
+Third-party benchmark data:
+GM-Bench question datasets under internal/gmbench/questions/ are adapted
+from gm-llm-bench (https://github.com/kintaiW/gm-llm-bench), Copyright the
+gm-llm-bench contributors, licensed under the Apache License, Version 2.0.
+The upstream license text is included at internal/gmbench/LICENSE.
+
 SPDX-License-Identifier: Apache-2.0 AND LicenseRef-MITNC-1.1
