@@ -17,7 +17,6 @@ const (
 	PermSkills          = "skills"
 	PermSkillsManage    = "skills_manage"
 	PermModelConfig     = "model_config"
-	PermBench           = "model_eval"
 	PermSensitive       = "sensitive"
 	PermAudit           = "audit"
 	PermMCP             = "mcp"
@@ -58,7 +57,6 @@ var PermissionGroups = []PermissionGroup{
 		Group: "系统管理",
 		Items: []PermissionItem{
 			{Key: PermModelConfig, Label: "模型配置"},
-			{Key: PermBench, Label: "模型评测（GM-Bench）"},
 			{Key: PermSensitive, Label: "脱敏网关"},
 			{Key: PermAudit, Label: "审计统计"},
 			{Key: PermMCP, Label: "MCP 服务管理"},

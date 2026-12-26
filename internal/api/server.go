@@ -7,7 +7,6 @@ import (
 	"log"
 	"net/http"
 	"strings"
-	"sync"
 	"time"
 
 	"data-security-assessor/internal/agent"
@@ -17,7 +16,6 @@ import (
 	"data-security-assessor/internal/audit"
 	"data-security-assessor/internal/auth"
 	"data-security-assessor/internal/gateway"
-	"data-security-assessor/internal/gmbench"
 	"data-security-assessor/internal/llmprov"
 	"data-security-assessor/internal/mcpmanager"
 	"data-security-assessor/internal/report"
@@ -28,24 +26,21 @@ import (
 )
 
 type Server struct {
-	store     *store.Store
-	llm       *llmprov.Manager
-	retr      *retrieval.Service
-	assess    *assess.Service
-	skills    *skills.Manager
-	mcp       *mcpmanager.Manager
-	agent     *agent.Manager
-	agents    *agentprofile.Service
-	asset     *asset.Service
-	report    *report.Service
-	auditSvc  *audit.Service
-	auth      *auth.Service
-	gw        *gateway.Gateway
-	bench     *gmbench.Service
-	benchOnce sync.Once
-	benchErr  error
-	start     time.Time
-	mux       *http.ServeMux
+	store    *store.Store
+	llm      *llmprov.Manager
+	retr     *retrieval.Service
+	assess   *assess.Service
+	skills   *skills.Manager
+	mcp      *mcpmanager.Manager
+	agent    *agent.Manager
+	agents   *agentprofile.Service
+	asset    *asset.Service
+	report   *report.Service
+	auditSvc *audit.Service
+	auth     *auth.Service
+	gw       *gateway.Gateway
+	start    time.Time
+	mux      *http.ServeMux
 }
 
 func New(st *store.Store, lm *llmprov.Manager, retr *retrieval.Service, as *assess.Service, sk *skills.Manager, mc *mcpmanager.Manager, ag *agent.Manager, rs *report.Service, assetSvc *asset.Service) *Server {
@@ -54,7 +49,6 @@ func New(st *store.Store, lm *llmprov.Manager, retr *retrieval.Service, as *asse
 		auditSvc: audit.New(st), auth: auth.New(st), gw: gateway.New(st),
 		start: time.Now(), mux: http.NewServeMux(),
 	}
-	_, _ = s.benchService()
 	if ag != nil {
 		ag.SetAdminResolver(func(username string) bool {
 			acc, ok := s.auth.User(username)
@@ -151,12 +145,6 @@ func (s *Server) routes() {
 	mux.HandleFunc("PUT /api/skills", s.handleUpdateSkill)
 	mux.HandleFunc("DELETE /api/skills", s.handleDeleteSkill)
 	mux.HandleFunc("POST /api/skills/reload", s.handleReloadSkills)
-
-	mux.HandleFunc("GET /api/gm-bench/info", s.handleGMBenchInfo)
-	mux.HandleFunc("GET /api/gm-bench/runs", s.handleGMBenchListRuns)
-	mux.HandleFunc("POST /api/gm-bench/runs", s.handleGMBenchStart)
-	mux.HandleFunc("GET /api/gm-bench/runs/{id}", s.handleGMBenchGet)
-	mux.HandleFunc("POST /api/gm-bench/runs/{id}/stop", s.handleGMBenchStop)
 
 	mux.HandleFunc("GET /api/mcp", s.handleListMCP)
 	mux.HandleFunc("POST /api/mcp", s.handleSaveMCP)
@@ -269,8 +257,6 @@ func requiredPermissions(r *http.Request) []string {
 		return []string{auth.PermModelConfig}
 	case p == "/api/config/test" || p == "/api/config/active":
 		return []string{auth.PermModelConfig}
-	case strings.HasPrefix(p, "/api/gm-bench"):
-		return []string{auth.PermBench}
 	case strings.HasPrefix(p, "/api/sensitive/"):
 		return []string{auth.PermSensitive}
 	case strings.HasPrefix(p, "/api/audit/"):

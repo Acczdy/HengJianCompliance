@@ -32,7 +32,6 @@ App.state = {
     reportsPage: 1, reportsSize: 20, templatesPage: 1, templatesSize: 20,
   },
   evSearch: { query: '', hits: null, loading: false, sourceFilter: '', page: 1, pageSize: 20 },
-  bench: null,
 };
 
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -505,7 +504,6 @@ App.meta = {
   mcp: { title: 'MCP 服务', subtitle: '外部工具' },
   settings: { title: '系统设置', subtitle: '模型 · 脱敏 · 审计' },
   users: { title: '用户管理', subtitle: '账号 · 角色 · 权限' },
-  bench: { title: '模型评测', subtitle: 'GM-Bench · 国密能力基准' },
 };
 App.isAdmin = function () { return !!(App.state.auth && App.state.auth.role === 'admin'); };
 App.hasPerm = function (key) {
@@ -530,7 +528,6 @@ const ROUTE_PERMS = {
   mcp: ['mcp'],
   settings: ['model_config', 'sensitive', 'audit'],
   users: ['_admin'],
-  bench: ['model_eval'],
 };
 App.applyPermissions = function () {
   document.querySelectorAll('[data-perm]').forEach(el => {
