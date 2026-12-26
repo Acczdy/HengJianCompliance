@@ -81,6 +81,7 @@ license: "Internal assessment workflow"
 - 整改建议、整改台账、复测闭环 → `rectification-retest`
 - 记录/报告一致性、覆盖率、质量复核 → `assessment-qa-review`
 - 数据出境场景与合规 → `data-export-assessment`
+- 个人信息保护合规评估（PIPL / GB/T 35273） → `pipl-compliance-assessment`
 - 个人信息保护影响评估（PIA） → `pipl-impact-assessment`
 - 数据库连接与数据库安全监测 → `database-security-assessment`（配合 `mcp__database__*`）
 - 中间件/Web 服务器安全 → `middleware-security-assessment`

@@ -714,7 +714,7 @@ func (m *Manager) toolGetRecord(owner string) tool.CoreTool {
 func (m *Manager) toolListReportTemplates(owner string) tool.CoreTool {
 	return tool.Build(tool.Spec{
 		Name:        "list_report_templates",
-		Description: "列出可用的整体测评报告模板（Markdown 模板），返回 id、名称、说明、是否内置及模板内容长度。生成整体报告前可用它确认 template_id；不指定时默认使用 builtin-report-standard（完整版），另有 builtin-report-djbh（等级保护风格）、builtin-report-brief（简洁版），以及 builtin-report-djbh-level1/2/3（一/二/三级等保模板）。",
+		Description: "列出可用的整体测评报告模板（Markdown 模板），返回 id、名称、说明、是否内置及模板内容长度。生成整体报告前可用它确认 template_id；不指定时默认使用 builtin-report-standard（完整版），另有 builtin-report-djbh（等级保护风格）、builtin-report-brief（简洁版）、builtin-report-djbh-level1/2/3（一/二/三级等保模板），以及 builtin-report-gbt45577/gbt43697/gbt39786/pipl/pipl-audit/data-security-law/cybersecurity-law/crossborder 等各测评类型模板；生成时可按项目绑定标准选择。",
 		Schema:      map[string]any{"type": "object", "properties": map[string]any{}},
 		ReadOnly:    func(json.RawMessage) bool { return true },
 		Concurrent:  func(json.RawMessage) bool { return true },
@@ -822,7 +822,7 @@ func (m *Manager) toolListReports(defaultProjectID, owner string) tool.CoreTool 
 func (m *Manager) toolGenerateProjectReport(defaultProjectID, defaultStandardID, owner string) tool.CoreTool {
 	return tool.Build(tool.Spec{
 		Name:        "generate_project_report",
-		Description: "根据已保存的测评记录生成最终的整体测评报告（完整 Markdown 报告）并保存入库。注意：它生成的是面向整体的最终报告（汇总所有指标记录、统计结论与风险、主要问题、差距与整改建议、证据索引），不是单条指标测评记录；单条记录请使用 generate_assessment_record，批量记录请使用 generate_standard_records。当用户要求生成报告、整体报告、汇总报告、评估报告或导出报告时使用本工具，且需先生成测评记录。默认汇总当前项目（或指定 project_id）的全部测评记录并按标准指标顺序组织；未绑定项目时按 standard_id 汇总无项目的标准测评记录。可指定 template_id（默认 builtin-report-standard，完整版；另有 builtin-report-djbh 等保风格、builtin-report-brief 简洁版、builtin-report-djbh-level1/2/3 分等级等保模板）以及 title、report_date。",
+		Description: "根据已保存的测评记录生成最终的整体测评报告（完整 Markdown 报告）并保存入库。注意：它生成的是面向整体的最终报告（汇总所有指标记录、统计结论与风险、主要问题、差距与整改建议、证据索引），不是单条指标测评记录；单条记录请使用 generate_assessment_record，批量记录请使用 generate_standard_records。当用户要求生成报告、整体报告、汇总报告、评估报告或导出报告时使用本工具，且需先生成测评记录。默认汇总当前项目（或指定 project_id）的全部测评记录并按标准指标顺序组织；未绑定项目时按 standard_id 汇总无项目的标准测评记录。可指定 template_id（默认 builtin-report-standard，完整版；另有 builtin-report-djbh 等保风格、builtin-report-brief 简洁版、builtin-report-djbh-level1/2/3 分等级等保模板，以及 gbt45577、gbt43697、gbt39786、pipl、pipl-audit、data-security-law、cybersecurity-law、crossborder 专用模板）以及 title、report_date。",
 		Schema: map[string]any{
 			"type": "object",
 			"properties": map[string]any{

@@ -77,6 +77,54 @@ var builtinTemplates = []builtinTemplate{
 		Description: "等级保护第三级测评报告，包含测评概述、结论汇总、分项结果、主要问题与整改建议及证据附录。",
 		File:        "templates/djbh-l3.tmpl",
 	},
+	{
+		ID:          "builtin-report-gbt45577",
+		Name:        "数据安全风险评估报告模板",
+		Description: "数据安全风险评估报告风格，包含评估概述、风险识别与统计、风险维度汇总、主要风险、整改建议及分项记录与证据索引。",
+		File:        "templates/gbt45577.tmpl",
+	},
+	{
+		ID:          "builtin-report-gbt43697",
+		Name:        "数据分类分级评估报告模板",
+		Description: "数据分类分级评估报告风格，包含评估概述、分类分级结论、规则与目录差距、整改建议及分项评估记录。",
+		File:        "templates/gbt43697.tmpl",
+	},
+	{
+		ID:          "builtin-report-gbt39786",
+		Name:        "密码应用安全性评估报告模板",
+		Description: "密码应用评估报告风格，包含评估概述、密码应用层面汇总、主要问题、整改建议及分项评估记录。",
+		File:        "templates/gbt39786.tmpl",
+	},
+	{
+		ID:          "builtin-report-pipl",
+		Name:        "个人信息保护合规评估报告模板",
+		Description: "个人信息保护合规评估报告风格，包含评估概述、合规结论、个人信息处理活动指标汇总、主要问题与整改建议。",
+		File:        "templates/pipl.tmpl",
+	},
+	{
+		ID:          "builtin-report-pipl-audit",
+		Name:        "个人信息保护合规审计报告模板",
+		Description: "个人信息保护合规审计报告风格，包含审计概述、审计结论、审计发现、整改建议及分项审计记录。",
+		File:        "templates/pipl-audit.tmpl",
+	},
+	{
+		ID:          "builtin-report-data-security-law",
+		Name:        "数据安全合规评估报告模板",
+		Description: "数据安全法/网络数据安全管理条例合规评估报告风格，包含评估概述、法定义务指标汇总、主要问题与整改建议。",
+		File:        "templates/data-security-law.tmpl",
+	},
+	{
+		ID:          "builtin-report-cybersecurity-law",
+		Name:        "网络安全合规评估报告模板",
+		Description: "网络安全法/关基条例合规评估报告风格，包含评估概述、法定义务指标汇总、主要问题与整改建议。",
+		File:        "templates/cybersecurity-law.tmpl",
+	},
+	{
+		ID:          "builtin-report-crossborder",
+		Name:        "数据出境安全评估报告模板",
+		Description: "数据出境安全评估报告风格，包含评估概述、出境场景与数据识别汇总、风险与差距、整改建议及证据索引。",
+		File:        "templates/crossborder.tmpl",
+	},
 }
 
 // Service generates overall assessment reports from per-indicator records and

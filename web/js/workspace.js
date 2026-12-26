@@ -411,10 +411,19 @@
       'builtin-djbh-level1': 'builtin-report-djbh-level1',
       'builtin-djbh-level2': 'builtin-report-djbh-level2',
       'builtin-djbh-level3': 'builtin-report-djbh-level3',
+      'builtin-gbt45577': 'builtin-report-gbt45577',
+      'builtin-gbt43697': 'builtin-report-gbt43697',
+      'builtin-gbt39786': 'builtin-report-gbt39786',
+      'builtin-pipl': 'builtin-report-pipl',
+      'builtin-pipl-audit': 'builtin-report-pipl-audit',
+      'builtin-data-security-law': 'builtin-report-data-security-law',
+      'builtin-cybersecurity-law': 'builtin-report-cybersecurity-law',
+      'builtin-crossborder': 'builtin-report-crossborder',
     };
     if (byStd[sid] && ids.includes(byStd[sid])) return byStd[sid];
     if (sc.key === 'djbh' && ids.includes('builtin-report-djbh-level3')) return 'builtin-report-djbh-level3';
     if (sc.key === 'djbh' && ids.includes('builtin-report-djbh')) return 'builtin-report-djbh';
+    if (sc.key === 'data-security' && ids.includes('builtin-report-gbt45577')) return 'builtin-report-gbt45577';
     if (ids.includes('builtin-report-standard')) return 'builtin-report-standard';
     return ids[0] || '';
   }

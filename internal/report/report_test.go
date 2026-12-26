@@ -27,10 +27,14 @@ func TestSeedTemplates(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(list) != 6 {
-		t.Fatalf("seeded %d templates, want 6", len(list))
+	if len(list) != 14 {
+		t.Fatalf("seeded %d templates, want 14", len(list))
 	}
-	want := []string{TemplateStandardID, TemplateDJBHID, TemplateBriefID, "builtin-report-djbh-level1", "builtin-report-djbh-level2", "builtin-report-djbh-level3"}
+	want := []string{TemplateStandardID, TemplateDJBHID, TemplateBriefID,
+		"builtin-report-djbh-level1", "builtin-report-djbh-level2", "builtin-report-djbh-level3",
+		"builtin-report-gbt45577", "builtin-report-gbt43697", "builtin-report-gbt39786",
+		"builtin-report-pipl", "builtin-report-pipl-audit", "builtin-report-data-security-law",
+		"builtin-report-cybersecurity-law", "builtin-report-crossborder"}
 	for i, id := range want {
 		if list[i].ID != id {
 			t.Errorf("template[%d] = %s, want %s (insertion order)", i, list[i].ID, id)
@@ -52,7 +56,7 @@ func TestSeedTemplates(t *testing.T) {
 		t.Fatalf("second SeedTemplates: %v", err)
 	}
 	list2, _ := st.ListReportTemplates()
-	if len(list2) != 6 {
+	if len(list2) != 14 {
 		t.Fatalf("after second seed got %d templates", len(list2))
 	}
 	tpl, err := st.GetReportTemplate(TemplateBriefID)

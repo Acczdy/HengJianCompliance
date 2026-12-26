@@ -1,0 +1,85 @@
+# {{.Title}}
+
+- **项目名称**：{{default "—" .ProjectName}}
+{{if .ProjectDescription}}- **项目说明**：{{.ProjectDescription}}
+{{end}}- **评估标准**：{{default "—" .StandardName}}
+- **测评类型**：个人信息保护合规审计
+- **报告模板**：{{default "—" .TemplateName}}
+- **报告日期**：{{.ReportDate}}
+- **生成时间**：{{.GeneratedAt}}
+
+---
+
+## 一、审计概述
+
+{{.ExecutiveSummary}}
+
+## 二、审计结论统计
+
+{{.ConclusionStatsTable}}
+
+**指标覆盖率**：{{.Stats.Coverage}}（已评估 {{.Stats.Evaluated}} 项 / 共 {{.Stats.Total}} 项指标）
+
+## 三、风险统计
+
+{{.RiskTable}}
+
+## 四、审计指标与底稿汇总
+
+{{.SummaryTable}}
+
+## 五、审计发现与主要问题
+
+{{.KeyFindings}}
+
+## 六、审计差距
+
+{{.GapSummary}}
+
+## 七、整改建议
+
+{{.RecommendationSummary}}
+
+## 八、分项审计记录
+
+{{if .Records}}{{range .Records}}
+### {{.Clause}} {{.IndicatorTitle}}
+
+- **测评结论**：{{.Conclusion}}
+- **风险等级**：{{.RiskLevel}}
+- **更新时间**：{{default "—" .UpdatedAt}}
+
+**指标要求**：{{default "—" .Requirement}}
+
+**测评分析**：
+
+{{default "—" .Analysis}}
+
+{{if .GapsText}}**存在问题**：
+
+{{.GapsText}}
+
+{{end}}{{if .RecommendationsText}}**整改建议**：
+
+{{.RecommendationsText}}
+
+{{end}}{{if .RecordText}}**测评记录**：
+
+{{.RecordText}}
+
+{{end}}{{if .Evidence}}- **证据引用**：{{range .Evidence}}{{.Ref}} {{.Source}}{{if .Location}}（{{.Location}}）{{end}}；{{end}}
+
+{{end}}{{end}}{{else}}暂无测评记录。
+
+{{end}}
+## 九、证据索引
+
+{{.EvidenceAppendix}}
+
+## 十、审计材料清单
+
+{{.MaterialsTable}}
+
+---
+
+*本报告依据个人信息保护合规审计记录与报告模板自动生成，生成时间：{{.GeneratedAt}}；审计结论仅供合规工作参考，需由专业人员复核。*

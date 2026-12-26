@@ -23,8 +23,17 @@ license: "Internal assessment workflow"
 | `builtin-report-standard` | 标准完整版（默认） |
 | `builtin-report-djbh` | 等保专用版 |
 | `builtin-report-brief` | 精简摘要版 |
+| `builtin-report-djbh-level1/2/3` | 等保一级/二级/三级专用模板 |
+| `builtin-report-gbt45577` | 数据安全风险评估报告模板 |
+| `builtin-report-gbt43697` | 数据分类分级评估报告模板 |
+| `builtin-report-gbt39786` | 密码应用安全性评估报告模板 |
+| `builtin-report-pipl` | 个人信息保护合规评估报告模板 |
+| `builtin-report-pipl-audit` | 个人信息保护合规审计报告模板 |
+| `builtin-report-data-security-law` | 数据安全合规评估报告模板 |
+| `builtin-report-cybersecurity-law` | 网络安全合规评估报告模板 |
+| `builtin-report-crossborder` | 数据出境安全评估报告模板 |
 
-三个内置模板均可在“报告”页面编辑；用户也可新建、复制、编辑自己的模板。
+所有内置模板均可在“报告”页面编辑或复制成公司专用模板。工作台和报告页会按项目绑定标准自动选择对应内置模板，用户也可以手动切换为公司自定义模板。
 
 ## 执行步骤
 
@@ -64,6 +73,14 @@ license: "Internal assessment workflow"
    - 明细循环：`{{range .Records}}`（Clause、IndicatorTitle、Requirement、Conclusion、RiskLevel、Analysis、RecordText、GapsText、RecommendationsText、UpdatedAt）、`{{range .Evidence}}`（Clause、IndicatorTitle、Ref、Source、Location、Quote、Supports）、`{{range .AllGaps}}`、`{{range .AllRecommendations}}`
    - 函数：`join`、`default`、`add`、`sub`、`pct`、`lower`、`upper`、`indent`
 4. 模板中不要硬编码项目名称、标准名称或统计数字，应使用变量以保证复用。
+
+## 公司/机构定制（报告格式、注意事项等）
+不同公司通常有各自的封面、报告编号、密级、免责声明、章节顺序、落款签章、注意事项和内部术语。可按以下方式融入：
+1. **报告格式/封面/注意事项**：在“报告”页面复制最接近的内置模板，新建公司专用模板；模板是 Go `text/template` + Markdown，可在其中静态写入公司名称、报告编号占位、密级、免责声明、注意事项、固定章节、审批/签章区和页脚；动态项目数据继续使用模板变量。
+2. **评估流程/注意事项**：在“技能”页面新建或编辑公司专用 Skill，写入公司评估流程、证据要求、报告口径和禁止事项；在“智能体”页面创建公司专用智能体，配置角色说明、关联技能、标准类型和 MCP 服务。
+3. **公司标准/行业标准**：在“标准库”页面上传公司标准或行业标准，项目和测评记录按该标准生成。
+4. **选择模板**：生成报告时由用户选择公司模板；如需长期默认使用某公司模板，可在项目工作台报告步骤选择或说明由管理员在模板/流程中固化。AI 可协助起草模板文本和公司注意事项，但模板/技能的保存与启用以页面操作为准。
+5. **公司注意事项落地**：模板中写“本报告使用须知/免责声明/公司内部复核要求”；Skill/智能体中写“证据必须由客户提供/禁止使用某表述/报告需经内部三级复核”等，AI 后续按已配置规则执行。
 
 ## 禁止事项
 - 禁止在记录缺失或未检索证据时编造报告内容、统计、风险或证据。

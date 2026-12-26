@@ -86,6 +86,14 @@
       'builtin-djbh-level1': 'builtin-report-djbh-level1',
       'builtin-djbh-level2': 'builtin-report-djbh-level2',
       'builtin-djbh-level3': 'builtin-report-djbh-level3',
+      'builtin-gbt45577': 'builtin-report-gbt45577',
+      'builtin-gbt43697': 'builtin-report-gbt43697',
+      'builtin-gbt39786': 'builtin-report-gbt39786',
+      'builtin-pipl': 'builtin-report-pipl',
+      'builtin-pipl-audit': 'builtin-report-pipl-audit',
+      'builtin-data-security-law': 'builtin-report-data-security-law',
+      'builtin-cybersecurity-law': 'builtin-report-cybersecurity-law',
+      'builtin-crossborder': 'builtin-report-crossborder',
     };
     return map[standardId] || '';
   }
