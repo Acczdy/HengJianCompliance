@@ -54,6 +54,13 @@ func New(st *store.Store, lm *llmprov.Manager, retr *retrieval.Service, as *asse
 			acc, ok := s.auth.User(username)
 			return ok && acc.Role == auth.RoleAdmin
 		})
+		ag.SetPermissionResolver(func(username, perm string) bool {
+			acc, ok := s.auth.User(username)
+			if !ok || acc.Disabled {
+				return false
+			}
+			return auth.HasPermission(acc.Role, acc.Permissions, perm)
+		})
 	}
 	s.routes()
 	return s
@@ -126,6 +133,7 @@ func (s *Server) routes() {
 	mux.HandleFunc("DELETE /api/users/{username}", s.handleDeleteUser)
 
 	mux.HandleFunc("GET /api/config", s.handleGetConfig)
+	mux.HandleFunc("GET /api/runtime-config", s.handleRuntimeConfig)
 	mux.HandleFunc("PUT /api/config", s.handlePutConfig)
 	mux.HandleFunc("POST /api/config/test", s.handleTestProvider)
 	mux.HandleFunc("POST /api/config/active", s.handleSetActiveProvider)
@@ -253,10 +261,10 @@ func requiredPermissions(r *http.Request) []string {
 	switch {
 	case strings.HasPrefix(p, "/api/users"):
 		return []string{auth.PermAdmin}
-	case p == "/api/config" && m != http.MethodGet:
+	case p == "/api/config" || strings.HasPrefix(p, "/api/config/"):
 		return []string{auth.PermModelConfig}
-	case p == "/api/config/test" || p == "/api/config/active":
-		return []string{auth.PermModelConfig}
+	case p == "/api/runtime-config":
+		return []string{auth.PermChat, auth.PermAssess, auth.PermModelConfig, auth.PermSensitive}
 	case strings.HasPrefix(p, "/api/sensitive/"):
 		return []string{auth.PermSensitive}
 	case strings.HasPrefix(p, "/api/audit/"):
@@ -265,7 +273,7 @@ func requiredPermissions(r *http.Request) []string {
 		return []string{auth.PermSkillsManage}
 	case p == "/api/skills/reload":
 		return []string{auth.PermSkillsManage}
-	case strings.HasPrefix(p, "/api/mcp") && m != http.MethodGet:
+	case strings.HasPrefix(p, "/api/mcp"):
 		return []string{auth.PermMCP}
 	case p == "/api/memory" && m == http.MethodDelete:
 		return []string{auth.PermModelConfig}
@@ -304,8 +312,8 @@ func requiredPermissions(r *http.Request) []string {
 			return nil
 		}
 		return []string{auth.PermReports}
-	case strings.HasPrefix(p, "/api/sessions") && m != http.MethodGet:
-		return []string{auth.PermChat, auth.PermAssets, auth.PermProjects}
+	case strings.HasPrefix(p, "/api/sessions"):
+		return []string{auth.PermChat}
 	}
 	return nil
 }

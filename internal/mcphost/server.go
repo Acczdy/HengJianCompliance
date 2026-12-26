@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"data-security-assessor/internal/access"
 	"data-security-assessor/internal/asset"
 	"data-security-assessor/internal/model"
 	"data-security-assessor/internal/retrieval"
@@ -220,13 +221,13 @@ func errJSON(msg string) string {
 	return jsonText(map[string]any{"error": msg})
 }
 
-func (s *Server) hostAsset(id string) (*model.Asset, error) {
+func (s *Server) hostAsset(id string, raw json.RawMessage) (*model.Asset, error) {
 	id = strings.TrimSpace(id)
 	if id == "" {
 		return nil, fmt.Errorf("asset_id 不能为空")
 	}
 	a, err := s.st.GetAsset(id)
-	if err != nil {
+	if err != nil || !access.CanAccessAsset(s.st, access.Extract(raw), a) {
 		return nil, fmt.Errorf("未找到资产：%s", id)
 	}
 	if asset.IsDatabaseAsset(*a) {
@@ -246,9 +247,10 @@ func (s *Server) listHostAssets(raw json.RawMessage) (string, bool) {
 	if err != nil {
 		return errJSON("读取资产失败：" + err.Error()), true
 	}
+	caller := access.Extract(raw)
 	out := make([]map[string]any, 0)
 	for _, it := range items {
-		if asset.IsDatabaseAsset(it.Asset) {
+		if !access.CanAccessProject(s.st, caller, it.ProjectID) || asset.IsDatabaseAsset(it.Asset) {
 			continue
 		}
 		out = append(out, map[string]any{
@@ -290,7 +292,7 @@ func (s *Server) testConnection(ctx context.Context, raw json.RawMessage) (strin
 	if err := decodeArgs(raw, &in); err != nil {
 		return errJSON("参数解析失败：" + err.Error()), true
 	}
-	a, err := s.hostAsset(in.AssetID)
+	a, err := s.hostAsset(in.AssetID, raw)
 	if err != nil {
 		return errJSON(err.Error()), true
 	}
@@ -321,7 +323,7 @@ func (s *Server) runIDs(ctx context.Context, raw json.RawMessage, ids []string, 
 	if err := decodeArgs(raw, &in); err != nil {
 		return errJSON("参数解析失败：" + err.Error()), true
 	}
-	a, err := s.hostAsset(in.AssetID)
+	a, err := s.hostAsset(in.AssetID, raw)
 	if err != nil {
 		return errJSON(err.Error()), true
 	}
@@ -344,7 +346,7 @@ func (s *Server) runSecurity(ctx context.Context, raw json.RawMessage) (string, 
 	if err := decodeArgs(raw, &in); err != nil {
 		return errJSON("参数解析失败：" + err.Error()), true
 	}
-	a, err := s.hostAsset(in.AssetID)
+	a, err := s.hostAsset(in.AssetID, raw)
 	if err != nil {
 		return errJSON(err.Error()), true
 	}

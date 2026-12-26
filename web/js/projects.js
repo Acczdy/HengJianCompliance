@@ -182,6 +182,7 @@
   }
 
   async function enterChat(p) {
+    if (!App.hasPerm('chat')) { toast('当前账号无 AI 对话权限', 'error'); return; }
     try {
       const data = await api('/api/sessions', { method: 'POST', body: { project_id: p.id, title: p.name + ' 测评' } });
       const C = App.state.chat;

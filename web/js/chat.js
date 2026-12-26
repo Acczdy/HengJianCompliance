@@ -78,7 +78,7 @@
     const tasks = [];
     if (force || !App.state.standards.length) tasks.push(api('/api/standards').then(d => { App.state.standards = d.standards || []; }));
     if (force || !App.state.evidence.length) tasks.push(api('/api/evidence').then(d => { App.state.evidence = d.documents || []; }));
-    if (force || !App.state.config) tasks.push(api('/api/config').then(d => { App.state.config = d; }));
+    if (force || !App.state.config) tasks.push(api('/api/runtime-config').then(d => { App.state.config = d; }));
     if (force || !App.state.projects) tasks.push(api('/api/projects').then(d => { App.state.projects = d.projects || []; }).catch(() => {}));
     if (force || !Array.isArray(App.state.agents) || !App.state.agents.length) {
       tasks.push(api('/api/agents').then(d => { App.state.agents = d.agents || []; }).catch(() => { App.state.agents = App.state.agents || []; }));
@@ -221,7 +221,7 @@
 
   async function refreshContextRefs() {
     try {
-      const [cfg, projs] = await Promise.all([api('/api/config'), api('/api/projects')]);
+      const [cfg, projs] = await Promise.all([api('/api/runtime-config'), api('/api/projects')]);
       App.state.config = cfg;
       App.state.projects = projs.projects || [];
     } catch (e) { /* ignore */ }

@@ -286,7 +286,7 @@ func TestMultiUserPermissionsAndManagement(t *testing.T) {
 	userToken := sessionTokenFromResponse(t, res)
 
 	// Normal user can read and work on assessment data.
-	for _, path := range []string{"/api/projects", "/api/standards", "/api/evidence", "/api/config"} {
+	for _, path := range []string{"/api/projects", "/api/standards", "/api/evidence", "/api/runtime-config"} {
 		if code, raw, _ := authRequest(t, s, "GET", path, nil, userToken, ""); code != http.StatusOK {
 			t.Fatalf("normal GET %s: code=%d body=%s", path, code, raw)
 		}
@@ -298,6 +298,8 @@ func TestMultiUserPermissionsAndManagement(t *testing.T) {
 		body   any
 	}{
 		{"GET", "/api/users", nil},
+		{"GET", "/api/config", nil},
+		{"GET", "/api/mcp", nil},
 		{"POST", "/api/users", map[string]any{"username": "x1", "password": "Password1", "role": "user"}},
 		{"PUT", "/api/config", map[string]any{}},
 		{"POST", "/api/config/active", map[string]any{"id": "x"}},

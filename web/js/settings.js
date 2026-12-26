@@ -1290,7 +1290,11 @@
       toast('审计统计已刷新', 'info', 1600);
     };
 
-    await loadConfig();
+    if (tabAllowed('model')) {
+      await loadConfig();
+    } else if (tabAllowed('sensitive')) {
+      App.state.config = normalizeConfig(await api('/api/runtime-config'));
+    }
     const savedTab = App.state.settingsTab;
     const initialTab = allowedTabs.includes(savedTab) ? savedTab : allowedTabs[0];
     await activateTab(initialTab);

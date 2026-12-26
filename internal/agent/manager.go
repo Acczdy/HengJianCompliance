@@ -17,6 +17,7 @@ import (
 	"github.com/Autumn-27/norma/llm"
 	"github.com/Autumn-27/norma/memory"
 	"github.com/Autumn-27/norma/permission"
+	"github.com/Autumn-27/norma/skill"
 	"github.com/Autumn-27/norma/tool"
 	"github.com/Autumn-27/norma/transcript"
 
@@ -24,6 +25,7 @@ import (
 	"data-security-assessor/internal/assess"
 	"data-security-assessor/internal/asset"
 	"data-security-assessor/internal/audit"
+	"data-security-assessor/internal/auth"
 	"data-security-assessor/internal/gateway"
 	"data-security-assessor/internal/llmprov"
 	"data-security-assessor/internal/mcpmanager"
@@ -82,7 +84,8 @@ type Manager struct {
 	audit     *audit.Service
 	profiles  *agentprofile.Service
 
-	adminResolver func(owner string) bool
+	adminResolver      func(owner string) bool
+	permissionResolver func(owner, key string) bool
 
 	mu     sync.Mutex
 	active map[string]*activeSession
@@ -324,7 +327,7 @@ func (m *Manager) buildSystemPrompt(meta *model.SessionMeta) string {
 			}
 		}
 	}
-	m.appendAgentProfileBlock(&b, meta.AgentID)
+	m.appendAgentProfileBlock(&b, meta.AgentID, m.callerHasPermission(meta.OwnerID, auth.PermMCP))
 	return b.String()
 }
 
@@ -342,7 +345,7 @@ func (m *Manager) currentAgentProfile(agentID string) *model.AgentProfile {
 	return nil
 }
 
-func (m *Manager) appendAgentProfileBlock(b *strings.Builder, agentID string) {
+func (m *Manager) appendAgentProfileBlock(b *strings.Builder, agentID string, includeMCP bool) {
 	profile := m.currentAgentProfile(agentID)
 	if profile == nil {
 		return
@@ -365,11 +368,13 @@ func (m *Manager) appendAgentProfileBlock(b *strings.Builder, agentID string) {
 	} else {
 		b.WriteString("- 关联技能：无特定关联技能，可按通用流程开展工作。\n")
 	}
-	if len(profile.MCPServers) > 0 {
+	if len(profile.MCPServers) > 0 && includeMCP {
 		fmt.Fprintf(b, "- 关联 MCP 服务：%s\n", strings.Join(profile.MCPServers, "、"))
 		b.WriteString("  - 若对应 MCP 服务已启用，可按需调用其 mcp__ 前缀工具；若未启用或未配置，直接使用内置工具完成任务，不要向用户报错或编造外部结果。\n")
-	} else {
+	} else if includeMCP {
 		b.WriteString("- 关联 MCP 服务：无特定关联服务，使用内置工具即可。\n")
+	} else {
+		b.WriteString("- 当前账号未启用 MCP 工具，请使用内置工具完成任务。\n")
 	}
 	if len(profile.StandardTypes) > 0 {
 		fmt.Fprintf(b, "- 推荐标准类型：%s\n", strings.Join(profile.StandardTypes, "、"))
@@ -384,6 +389,13 @@ func (m *Manager) appendAgentProfileBlock(b *strings.Builder, agentID string) {
 			}
 		}
 	}
+}
+
+func (m *Manager) registryFor(owner string) *skill.Registry {
+	if m.skills == nil || !m.callerHasPermission(owner, auth.PermSkills) {
+		return nil
+	}
+	return m.skills.Registry()
 }
 
 func (m *Manager) buildSession(meta *model.SessionMeta) (*activeSession, error) {
@@ -407,7 +419,10 @@ func (m *Manager) buildSession(meta *model.SessionMeta) (*activeSession, error) 
 			m.audit.RecordSanitize("llm_request", projectID, sessionID, st)
 		}
 	})
-	rawTools := append(m.buildTools(prov, pc, projectID, meta.StandardID, meta.OwnerID), m.mcp.Tools()...)
+	rawTools := m.guardBuiltinTools(m.buildTools(prov, pc, projectID, meta.StandardID, meta.OwnerID), meta)
+	if m.mcp != nil {
+		rawTools = append(rawTools, m.guardMCPTools(m.mcp.AgentTools(), meta)...)
+	}
 	tools := make([]tool.CoreTool, 0, len(rawTools))
 	for _, raw := range rawTools {
 		if raw == nil {
@@ -451,7 +466,7 @@ func (m *Manager) buildSession(meta *model.SessionMeta) (*activeSession, error) 
 			MaxInject:            5,
 			IncludeIndexInPrompt: true,
 		},
-		Skills:                 m.skills.Registry(),
+		Skills:                 m.registryFor(meta.OwnerID),
 		Transcript:             transStore,
 		SessionID:              meta.ID,
 		WorkingDir:             m.store.Dir(),

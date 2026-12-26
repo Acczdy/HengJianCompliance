@@ -285,6 +285,7 @@
   }
 
   async function startChat(agent) {
+    if (!App.hasPerm('chat')) { toast('当前账号无 AI 对话权限', 'error'); return; }
     const agentId = (agent && agent.id) || 'general';
     const title = `${(agent && agent.name) || agentId} 对话`;
     try {

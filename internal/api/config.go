@@ -12,6 +12,7 @@ import (
 
 	"github.com/Autumn-27/norma/memory"
 
+	"data-security-assessor/internal/auth"
 	"data-security-assessor/internal/llmprov"
 	"data-security-assessor/internal/mcpmanager"
 	"data-security-assessor/internal/model"
@@ -26,13 +27,53 @@ func (s *Server) handleHealth(w http.ResponseWriter, r *http.Request) {
 		"name":           "衡鉴合规测评智能体",
 		"brand":          "衡鉴合规测评",
 	}
-	if s.llm != nil {
+	if canSeeModelInfo(r) && s.llm != nil {
 		if pc, err := s.llm.Active(); err == nil {
 			out["provider"] = pc.Name
 			out["model"] = pc.Model
 		}
 	}
 	writeJSON(w, http.StatusOK, out)
+}
+
+func canSeeModelInfo(r *http.Request) bool {
+	sess, ok := authSessionFromContext(r.Context())
+	if !ok {
+		return false
+	}
+	if sess.Role == auth.RoleAdmin {
+		return true
+	}
+	for _, perm := range []string{auth.PermChat, auth.PermAssess, auth.PermModelConfig, auth.PermSensitive} {
+		if auth.HasPermission(sess.Role, sess.Permissions, perm) {
+			return true
+		}
+	}
+	return false
+}
+
+// handleRuntimeConfig exposes the minimal, non-sensitive model display fields
+// needed by chat and assessment pages. Full provider configuration (gateway
+// URLs, tuning parameters, keys, masking rules) stays behind model_config.
+func (s *Server) handleRuntimeConfig(w http.ResponseWriter, r *http.Request) {
+	providers := make([]map[string]any, 0)
+	activeID := ""
+	sensitiveEnabled := true
+	if s.llm != nil {
+		cfg := s.llm.Config()
+		activeID = cfg.ActiveProviderID
+		sensitiveEnabled = model.SensitiveSanitizeEnabled(cfg)
+		for _, p := range cfg.Providers {
+			providers = append(providers, map[string]any{
+				"id": p.ID, "name": p.Name, "model": p.Model, "protocol": p.Protocol,
+			})
+		}
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"active_provider_id": activeID,
+		"providers":          providers,
+		"sensitive_sanitize": sensitiveEnabled,
+	})
 }
 
 func (s *Server) handleStats(w http.ResponseWriter, r *http.Request) {

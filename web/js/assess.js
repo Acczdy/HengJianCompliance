@@ -11,7 +11,7 @@
     const tasks = [];
     if (!App.state.standards.length) tasks.push(api('/api/standards').then(d => { App.state.standards = d.standards || []; }));
     if (!App.state.evidence.length) tasks.push(api('/api/evidence').then(d => { App.state.evidence = d.documents || []; }));
-    if (!App.state.config) tasks.push(api('/api/config').then(d => { App.state.config = d; }));
+    if (!App.state.config) tasks.push(api('/api/runtime-config').then(d => { App.state.config = d; }));
     tasks.push(api('/api/projects').then(d => { App.state.projects = d.projects || []; }).catch(() => {}));
     await Promise.all(tasks);
   }

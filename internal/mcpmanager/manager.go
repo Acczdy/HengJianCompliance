@@ -85,9 +85,17 @@ func EnsureBuiltinDatabaseServer(st *store.Store, executable, dataDir string) er
 }
 
 type runningServer struct {
-	client *mcp.Client
-	tools  []tool.CoreTool
-	infos  []model.MCPToolInfo
+	client  *mcp.Client
+	tools   []tool.CoreTool
+	infos   []model.MCPToolInfo
+	server  string
+	builtin bool
+}
+
+type AgentTool struct {
+	Tool    tool.CoreTool
+	Server  string
+	Builtin bool
 }
 
 type Manager struct {
@@ -155,7 +163,7 @@ func (m *Manager) Reload(ctx context.Context) error {
 				infos = append(infos, model.MCPToolInfo{Server: serverName, Name: t.Name(), Description: t.Description()})
 			}
 			m.mu.Lock()
-			m.running[cfg.ID] = &runningServer{client: client, tools: tools, infos: infos}
+			m.running[cfg.ID] = &runningServer{client: client, tools: tools, infos: infos, server: serverName, builtin: cfg.Builtin}
 			m.mu.Unlock()
 		}()
 	}
@@ -190,11 +198,24 @@ func (m *Manager) Status() []model.MCPServerStatus {
 }
 
 func (m *Manager) Tools() []tool.CoreTool {
+	items := m.AgentTools()
+	out := make([]tool.CoreTool, 0, len(items))
+	for _, it := range items {
+		out = append(out, it.Tool)
+	}
+	return out
+}
+
+// AgentTools returns running MCP tools together with server metadata so the
+// agent can scope built-in server calls to the session caller.
+func (m *Manager) AgentTools() []AgentTool {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
-	var out []tool.CoreTool
+	var out []AgentTool
 	for _, rs := range m.running {
-		out = append(out, rs.tools...)
+		for _, t := range rs.tools {
+			out = append(out, AgentTool{Tool: t, Server: rs.server, Builtin: rs.builtin})
+		}
 	}
 	return out
 }

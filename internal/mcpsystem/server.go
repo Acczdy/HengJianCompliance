@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"data-security-assessor/internal/access"
 	"data-security-assessor/internal/asset"
 	"data-security-assessor/internal/gateway"
 	"data-security-assessor/internal/model"
@@ -117,17 +118,18 @@ func (s *Server) handle(ctx context.Context, req rpcRequest) rpcResponse {
 }
 
 func (s *Server) callTool(ctx context.Context, name string, raw json.RawMessage) (string, bool) {
+	caller := access.Extract(raw)
 	switch name {
 	case "system_get_overview":
-		return s.systemOverview(raw)
+		return s.systemOverview(raw, caller)
 	case "list_all_assets":
-		return s.listAllAssets(raw)
+		return s.listAllAssets(raw, caller)
 	case "get_asset_summary":
-		return s.getAssetSummary(raw)
+		return s.getAssetSummary(raw, caller)
 	case "list_recent_runs":
-		return s.listRecentRuns(raw)
+		return s.listRecentRuns(raw, caller)
 	case "get_project_coverage":
-		return s.getProjectCoverage(raw)
+		return s.getProjectCoverage(raw, caller)
 	default:
 		return errJSON("未知工具：" + name), true
 	}
@@ -181,17 +183,54 @@ func decodeArgs(raw json.RawMessage, v any) error {
 	return json.Unmarshal(raw, v)
 }
 
-func (s *Server) systemOverview(_ json.RawMessage) (string, bool) {
-	projects, _ := s.st.ListProjects()
-	assets, _ := s.assets.ListLedger("")
-	records, _ := s.st.ListRecords()
-	reports, _ := s.st.ListReports()
-	sessions, _ := s.st.ListSessions()
+func (s *Server) recordVisible(c access.Caller, projectID, owner string) bool {
+	if c.Full() {
+		return true
+	}
+	if strings.TrimSpace(projectID) != "" {
+		return access.CanAccessProject(s.st, c, projectID)
+	}
+	return owner != "" && owner == c.Username
+}
+
+func (s *Server) systemOverview(_ json.RawMessage, caller access.Caller) (string, bool) {
+	allProjects, _ := s.st.ListProjects()
+	allAssets, _ := s.assets.ListLedger("")
+	allRecords, _ := s.st.ListRecords()
+	allReports, _ := s.st.ListReports()
+	allSessions, _ := s.st.ListSessions()
 	mcp, _ := s.st.ListMCP()
 	sensitiveCfg, _ := s.st.GetConfig()
+	projects := make([]model.Project, 0, len(allProjects))
+	for _, p := range allProjects {
+		if access.CanAccessProject(s.st, caller, p.ID) {
+			projects = append(projects, p)
+		}
+	}
+	records := make([]model.AssessmentRecord, 0, len(allRecords))
+	for _, r := range allRecords {
+		if s.recordVisible(caller, r.ProjectID, r.OwnerID) {
+			records = append(records, r)
+		}
+	}
+	reports := make([]model.Report, 0, len(allReports))
+	for _, r := range allReports {
+		if s.recordVisible(caller, r.ProjectID, r.OwnerID) {
+			reports = append(reports, r)
+		}
+	}
+	sessions := make([]model.SessionMeta, 0, len(allSessions))
+	for _, se := range allSessions {
+		if s.recordVisible(caller, se.ProjectID, se.OwnerID) {
+			sessions = append(sessions, se)
+		}
+	}
 	var total, totalAssessed, passed, warn, fail, abnormal int
 	byType := map[string]int{}
-	for _, a := range assets {
+	for _, a := range allAssets {
+		if !access.CanAccessProject(s.st, caller, a.ProjectID) {
+			continue
+		}
 		total++
 		switch a.AssessmentStatus {
 		case "符合":
@@ -212,7 +251,7 @@ func (s *Server) systemOverview(_ json.RawMessage) (string, bool) {
 		}
 		byType[a.AssetType]++
 	}
-	return jsonText(map[string]any{
+	out := map[string]any{
 		"projects":           len(projects),
 		"assets":             total,
 		"assets_assessed":    totalAssessed,
@@ -224,9 +263,12 @@ func (s *Server) systemOverview(_ json.RawMessage) (string, bool) {
 		"mcp_servers":        len(mcp),
 		"skills":             countSkills(s.st),
 		"sensitive_enabled":  model.SensitiveSanitizeEnabled(sensitiveCfg),
-		"data_dir":           s.dataDir,
 		"time":               time.Now().Format(time.RFC3339),
-	}), false
+	}
+	if caller.Full() {
+		out["data_dir"] = s.dataDir
+	}
+	return jsonText(out), false
 }
 
 func countSkills(st *store.Store) int {
@@ -238,7 +280,7 @@ func countSkills(st *store.Store) int {
 	return len(entries)
 }
 
-func (s *Server) listAllAssets(raw json.RawMessage) (string, bool) {
+func (s *Server) listAllAssets(raw json.RawMessage, caller access.Caller) (string, bool) {
 	var in struct {
 		ProjectID string `json:"project_id"`
 		AssetType string `json:"asset_type"`
@@ -251,6 +293,9 @@ func (s *Server) listAllAssets(raw json.RawMessage) (string, bool) {
 	out := make([]map[string]any, 0)
 	filterType := strings.ToLower(strings.TrimSpace(in.AssetType))
 	for _, it := range items {
+		if !access.CanAccessProject(s.st, caller, it.ProjectID) {
+			continue
+		}
 		if filterType != "" && strings.ToLower(strings.TrimSpace(it.AssetType)) != filterType {
 			continue
 		}
@@ -268,7 +313,7 @@ func (s *Server) listAllAssets(raw json.RawMessage) (string, bool) {
 	return jsonText(map[string]any{"total": len(out), "assets": out}), false
 }
 
-func (s *Server) getAssetSummary(raw json.RawMessage) (string, bool) {
+func (s *Server) getAssetSummary(raw json.RawMessage, caller access.Caller) (string, bool) {
 	var in struct {
 		AssetID string `json:"asset_id"`
 	}
@@ -280,7 +325,7 @@ func (s *Server) getAssetSummary(raw json.RawMessage) (string, bool) {
 		return errJSON("asset_id 不能为空"), true
 	}
 	a, err := s.st.GetAsset(id)
-	if err != nil {
+	if err != nil || !access.CanAccessAsset(s.st, caller, a) {
 		return errJSON("未找到资产：" + id), true
 	}
 	masked := model.MaskAsset(*a)
@@ -321,7 +366,7 @@ func (s *Server) ledgerItem(a model.Asset) model.AssetLedgerItem {
 	return model.AssetLedgerItem{Asset: a, AssessmentStatus: "未测评", Total: total}
 }
 
-func (s *Server) listRecentRuns(raw json.RawMessage) (string, bool) {
+func (s *Server) listRecentRuns(raw json.RawMessage, caller access.Caller) (string, bool) {
 	var in struct {
 		AssetID string `json:"asset_id"`
 		Limit   int    `json:"limit"`
@@ -329,13 +374,17 @@ func (s *Server) listRecentRuns(raw json.RawMessage) (string, bool) {
 	if err := decodeArgs(raw, &in); err != nil {
 		return errJSON("参数解析失败：" + err.Error()), true
 	}
-	if strings.TrimSpace(in.AssetID) == "" {
+	assetID := strings.TrimSpace(in.AssetID)
+	if assetID == "" {
 		return errJSON("asset_id 不能为空"), true
+	}
+	if a, aerr := s.st.GetAsset(assetID); aerr != nil || !access.CanAccessAsset(s.st, caller, a) {
+		return errJSON("未找到资产：" + assetID), true
 	}
 	if in.Limit <= 0 || in.Limit > 20 {
 		in.Limit = 5
 	}
-	runs, err := s.assets.ListRuns("", strings.TrimSpace(in.AssetID), in.Limit)
+	runs, err := s.assets.ListRuns("", assetID, in.Limit)
 	if err != nil {
 		return errJSON("读取核查记录失败：" + err.Error()), true
 	}
@@ -362,7 +411,7 @@ func (s *Server) listRecentRuns(raw json.RawMessage) (string, bool) {
 	return jsonText(map[string]any{"total": len(out), "runs": out}), false
 }
 
-func (s *Server) getProjectCoverage(raw json.RawMessage) (string, bool) {
+func (s *Server) getProjectCoverage(raw json.RawMessage, caller access.Caller) (string, bool) {
 	var in struct {
 		ProjectID string `json:"project_id"`
 	}
@@ -374,7 +423,7 @@ func (s *Server) getProjectCoverage(raw json.RawMessage) (string, bool) {
 		return errJSON("project_id 不能为空"), true
 	}
 	prj, perr := s.st.GetProject(pid)
-	if perr != nil {
+	if perr != nil || !access.CanAccessProject(s.st, caller, pid) {
 		return errJSON("未找到项目：" + pid), true
 	}
 	sid := strings.TrimSpace(prj.StandardID)

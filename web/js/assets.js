@@ -253,6 +253,7 @@
   }
 
   async function launchChatAssess(ids, pid) {
+    if (!App.hasPerm('chat')) { toast('当前账号无 AI 对话权限', 'error'); return; }
     const projectId = pid || currentProjectId();
     if (!projectId) { toast('请先选择测评项目', 'info'); return; }
     if (S.launching) return;
